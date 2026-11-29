@@ -1494,6 +1494,62 @@
     });
   });
 
+  // ---------- Team: one compact 90-day scorecard, a row per provider and a clinic total ----------
+  function providerScore() {
+    const s = dash.data('provider_stats'), raw = dash.data('providers'), ex = dash.data('provider_extras');
+    if (s.status !== 'ok' || raw.status !== 'ok') return null;
+    const extra = new Map((ex.status === 'ok' ? ex.data : []).map((r) => [r.provider, r]));
+    const rebooked = new Map(raw.data.map((p) => [p.provider, +p.rebooked]));
+    const rows = s.data.map((p) => {
+      const e = extra.get(p.provider) || {};
+      const mem = +e.memberships_started || 0, pack = +e.packages_sold || 0, sales = +e.service_sales || 0, withP = +e.service_sales_with_product || 0;
+      return { provider: p.provider, visits: p.visits, new_clients: p.new_clients, revenue: p.revenue, rebooked: rebooked.get(p.provider) || 0, mem, pack, sales, withP };
+    });
+    return { rows, hasExtras: ex.status === 'ok' };
+  }
+  const PS_COLS = [
+    { label: 'Total visits', val: (r) => r.visits, fmt: int },
+    { label: 'New clients', val: (r) => r.new_clients, fmt: int },
+    { label: 'Revenue', val: (r) => r.revenue, fmt: money },
+    { label: 'Rebook rate', val: (r) => (r.visits ? (r.rebooked / r.visits) * 100 : null), fmt: pctFmt, scale: 100, sub: (r) => (r.visits ? `${int(r.rebooked)} of ${int(r.visits)} visits` : '') },
+    { label: 'M/P sales', val: (r) => r.mem + r.pack, fmt: int, extra: true, sub: (r) => `${int(r.mem)} memberships · ${int(r.pack)} packages` },
+    { label: 'Visits with product sales', val: (r) => (r.sales ? (r.withP / r.sales) * 100 : null), fmt: pctFmt, scale: 100, extra: true, sub: (r) => (r.sales ? `${int(r.withP)} of ${int(r.sales)} sales` : '') },
+  ];
+  dash.draw('provider-scorecard', (el) => {
+    const d = providerScore();
+    if (!d) { el.textContent = '—'; return; }
+    if (!d.rows.length) { el.textContent = 'No provider visits in the last 90 days yet.'; return; }
+    const sum = (k) => d3.sum(d.rows, (r) => r[k]);
+    const clinic = { provider: 'Clinic', visits: sum('visits'), new_clients: sum('new_clients'), revenue: sum('revenue'), rebooked: sum('rebooked'), mem: sum('mem'), pack: sum('pack'), sales: sum('sales'), withP: sum('withP') };
+    const table = mk('table', 'vg-ps'), thead = mk('thead'), hr = mk('tr'), tbody = mk('tbody'), tfoot = mk('tfoot');
+    hr.append(mk('th', null, 'Provider'), ...PS_COLS.map((c) => mk('th', null, c.label)));
+    thead.append(hr);
+    const cellFor = (c, r, max) => {
+      const v = c.extra && !d.hasExtras ? null : c.val(r);
+      const td = mk('td'); td.dataset.label = c.label;
+      td.append(mk('span', 'vg-ps-v', v == null ? '—' : c.fmt(v)));
+      if (max !== undefined) { // provider rows carry the comparison bar; the clinic row does not
+        const bar = mk('span', 'vg-ps-bar'), fill = mk('span');
+        const top = c.scale || max;
+        fill.style.width = (v && top ? Math.max(3, Math.round((v / top) * 100)) : 0) + '%';
+        bar.append(fill); td.append(bar);
+        if (v != null && v > 0 && v === max && d.rows.length > 1) td.classList.add('vg-ps-top');
+      }
+      const sub = v == null || !c.sub ? '' : c.sub(r);
+      td.append(mk('span', 'vg-ps-sub', sub));
+      return td;
+    };
+    const maxes = PS_COLS.map((c) => d3.max(d.rows, (r) => c.val(r)) || 0);
+    for (const r of d.rows) { const tr = mk('tr'); tr.append(mk('th', null, r.provider), ...PS_COLS.map((c, i) => cellFor(c, r, maxes[i]))); tbody.append(tr); }
+    const fr = mk('tr'); fr.append(mk('th', null, 'Clinic'), ...PS_COLS.map((c) => cellFor(c, clinic))); tfoot.append(fr);
+    table.append(thead, tbody, tfoot);
+    el.replaceChildren(table);
+  });
+  dash.draw('provider-score-note', (el) => {
+    const d = providerScore();
+    el.textContent = d && d.rows.length ? plural(d.rows.length, 'provider', 'providers') + ' · same order as the chart above' : '';
+  });
+
   // ---------- sidebar navigation: one page shows at a time ----------
 
   const pages = () => [...document.querySelectorAll('.vg-page')];
