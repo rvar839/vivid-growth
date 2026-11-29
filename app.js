@@ -832,23 +832,26 @@
   // ---------- actions: the three benchmarks missed last week that matter most, and one thing to do about each ----------
 
   // one short instruction per KPI; revenue and its growth are results of the others, so they are never a flag
+  // who: 'lead' = the operations lead (named in the goals), otherwise the group that does it
   const PLAYS = {
-    new_clients: 'Ask every happy client for a review and a referral.',
-    onboarded: 'Offer a membership or package at every checkout, to regulars as well as new clients.',
-    rebook: 'Book the next visit before the client leaves the room.',
-    net_members: 'Offer membership to every regular who is not a member.',
-    visits: 'Text clients not seen in 60 days to fill open slots.',
-    avg_spend: 'Recommend one add-on or product at every visit.',
-    next_week_booked: 'Call overdue clients to fill next week\'s open slots.',
-    cancel_rate: 'Confirm every appointment two days ahead.',
-    new_rebook: 'Book each new client\'s second visit at checkout.',
-    member_cancels: 'Call each cancelling member the same day; offer a pause.',
-    product_attach: 'Recommend one take-home product at every visit.',
-    packages: 'Offer a series for any treatment needing several visits.',
-    discount_rate: 'Give discounts only on approved offers.',
-    source_recorded: 'Ask every new client how they found us, and record it.',
-    online: 'Put the booking link in every text and email.',
+    new_clients: { who: 'lead', text: 'Text every client seen in the last 30 days a review link and a bring-a-friend offer. Aim for five asks a day.' },
+    onboarded: { who: 'Providers and front desk', text: 'Offer a membership or package at every checkout this week, regulars included. Tally each offer made on a sheet at the front desk so you can see how many were asked.' },
+    rebook: { who: 'Providers and front desk', text: 'No client leaves without a next date: the provider names when to come back while still in the room, and the front desk books it before taking payment.' },
+    net_members: { who: 'lead', text: 'Pull the list of clients with three or more visits who are not members, and personally invite five of them this week.' },
+    visits: { who: 'lead', text: 'Text clients not seen in 60 days with this week\'s open slots.' },
+    avg_spend: { who: 'Providers', text: 'Pick one add-on for each service and recommend it at every visit this week.' },
+    next_week_booked: { who: 'Front desk', text: 'On Thursday, call or text overdue clients until next week\'s open slots are filled.' },
+    cancel_rate: { who: 'Front desk', text: 'Confirm every appointment two days ahead, and fill any cancellation from a short-notice list.' },
+    new_rebook: { who: 'Providers and front desk', text: 'Book each new client\'s second visit before they pay for the first.' },
+    member_cancels: { who: 'lead', text: 'Call each cancelling member the same day and offer a pause instead.' },
+    product_attach: { who: 'Providers', text: 'Recommend one take-home product at every visit and walk it to the front desk with the client.' },
+    packages: { who: 'Providers', text: 'Quote a series price for any treatment that needs several visits.' },
+    discount_rate: { who: 'lead', text: 'Allow discounts only on approved offers this week; anything else needs a yes first.' },
+    source_recorded: { who: 'Front desk', text: 'Ask every new client how they found us at check-in, and record it before the visit starts.' },
+    online: { who: 'lead', text: 'Put the booking link in every confirmation text, email and social profile.' },
   };
+  const playOwner = (p) => (p.who === 'lead' ? (window.VG_GOALS || {}).owner || 'Operations lead' : p.who);
+  const goalWords = (k, b) => (k.how === 'above' ? 'more than ' + k.fmt(b) : k.fmt(b) + (k.how === 'max' ? ' or less' : ' or more'));
   const redFlags = () => {
     const { status, all, done } = latestWeek();
     const last = done[done.length - 1];
@@ -860,30 +863,31 @@
       .slice(0, 3);
     return { status, last, flags };
   };
-  const actList = (cls, items) => { const ol = mk('ol', 'vg-acts' + (cls ? ' ' + cls : '')); ol.append(...items); return ol; };
   dash.draw('act-meta', (el) => {
-    const { last } = redFlags();
-    el.textContent = last ? `From the week reported ${weekDay(last.report_date || last.week_end)}` : '';
+    const { last, flags } = redFlags();
+    el.textContent = !last ? '' : flags.length
+      ? `The ${flags.length === 1 ? 'benchmark' : flags.length + ' benchmarks'} missed in the week reported ${weekDay(last.report_date || last.week_end)} that matter most, each with one thing to do about it this week.`
+      : `From the week reported ${weekDay(last.report_date || last.week_end)}`;
   });
+  // one card per red flag: what was missed, by how much, and the single action to take
   dash.draw('act-flags', (box) => {
     const { status, last, flags } = redFlags();
-    if (!last) { box.replaceChildren(mk('p', 'vg-act-none', status === 'ok' ? 'Waiting for the first finished week.' : '—')); return; }
-    if (!flags.length) { box.replaceChildren(mk('p', 'vg-act-none', 'No red flags. Every benchmark was hit.')); return; }
-    box.replaceChildren(actList('', flags.map((f, i) => {
-      const li = mk('li');
-      li.append(mk('span', 'vg-act-n', String(i + 1)), mk('span', 'vg-act-name', f.k.label), mk('span', 'vg-act-val', f.k.fmt(f.v)), mk('span', 'vg-act-sub', 'Benchmark: ' + kpiText(f.k, f.b).toLowerCase()));
-      return li;
-    })));
-  });
-  dash.draw('act-plan', (box) => {
-    const { status, last, flags } = redFlags();
-    if (!last) { box.replaceChildren(mk('p', 'vg-act-none', status === 'ok' ? 'Waiting for the first finished week.' : '—')); return; }
-    if (!flags.length) { box.replaceChildren(mk('p', 'vg-act-none', 'Keep doing what worked last week.')); return; }
-    box.replaceChildren(actList('vg-acts-plan', flags.map((f, i) => {
-      const li = mk('li');
-      li.append(mk('span', 'vg-act-n', String(i + 1)), mk('span', 'vg-act-name', PLAYS[f.k.key]));
-      return li;
-    })));
+    const none = (text) => { const c = mk('div', 'vg-card'); c.append(mk('p', 'vg-act-none', text)); box.replaceChildren(c); };
+    if (!last) return none(status === 'ok' ? 'Waiting for the first finished week.' : '—');
+    if (!flags.length) return none('No red flags. Every benchmark was hit last week, so keep doing what worked.');
+    box.replaceChildren(...flags.map((f, i) => {
+      const p = PLAYS[f.k.key];
+      const c = mk('article', 'vg-card vg-flag');
+      const head = mk('div', 'vg-flag-head'), title = mk('div', 'vg-flag-title');
+      title.append(mk('p', 'vg-flag-rank', `Red flag ${i + 1}`), mk('h3', 'vg-flag-name', f.k.label));
+      const num = mk('div', 'vg-flag-num');
+      num.append(mk('b', null, f.k.fmt(f.v)), mk('span', null, 'last week'), mk('span', 'vg-flag-goal', 'Goal: ' + goalWords(f.k, f.b)));
+      head.append(title, num);
+      const act = mk('div', 'vg-flag-act');
+      act.append(mk('p', 'vg-flag-who', 'Action this week · ' + playOwner(p)), mk('p', 'vg-flag-do', p.text));
+      c.append(head, act);
+      return c;
+    }));
   });
 
   // ---------- new clients: who they are and whether they joined ----------
