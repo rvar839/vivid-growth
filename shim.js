@@ -36,6 +36,7 @@
     draw(name, fn) { if (fn) draws[name] = fn; else runDraw(name); },
     setLink(id) { try { history.replaceState(null, '', '#' + encodeURIComponent(id)); } catch (e) { /* ignore */ } },
     params() { return {}; },
+    code() { return savedCode(); }, // the Payment Ledger sends the same code to its own endpoint
   };
 
   function runDraw(name) {

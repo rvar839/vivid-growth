@@ -408,6 +408,125 @@
   .vg-flag-do b::before { content: "→ "; color: var(--color-fg-muted); }
   .vg-flag-do span { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
   @container (max-width: 620px) { .vg-flag { grid-template-columns: 28px minmax(0, 1fr); } .vg-flag-num { grid-column: 2; } .vg-flag-do { grid-column: 2; } .vg-flag-do b { font-size: var(--cds-font-size-body); } }
+  /* ---------- Payment Ledger ---------- */
+  .vg-pl-stack { display: grid; gap: var(--cds-gap-lg); min-width: 0; }
+  .vg-pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .vg-pl-zero { color: var(--color-fg-muted); opacity: 0.55; }
+  .vg-pl-warn { color: var(--color-warn); }
+  .vg-pl-gate { max-width: 420px; display: grid; gap: var(--cds-gap-md); }
+  .vg-pl-gate .vg-btn { justify-self: start; padding: var(--cds-pad-sm) var(--cds-pad-lg); }
+  .vg-pl-field { display: grid; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); min-width: 0; }
+  .vg-pl-field input, .vg-pl-field select, .vg-pl-unit input, .vg-pl-pct input, .vg-pl-ratelist select {
+    font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--cds-border); border-radius: 7px; padding: 7px 9px; min-width: 0; box-sizing: border-box; height: 36px; }
+  .vg-pl-field input:focus-visible, .vg-pl-field select:focus-visible, .vg-pl-unit input:focus-visible, .vg-pl-pct input:focus-visible, .vg-pl-ratelist select:focus-visible,
+  .vg-pl-filter button:focus-visible, .vg-pl-edit:focus-visible, .vg-pl-x:focus-visible { outline: 2px solid var(--s0); outline-offset: 1px; }
+  .vg-pl-num { text-align: right; font-variant-numeric: tabular-nums; width: 104px; }
+  input.vg-pl-bad { border-color: var(--color-bad) !important; background: color-mix(in srgb, var(--color-bad) 8%, var(--color-bg)) !important; }
+  .vg-pl-stack > .vg-status { max-width: none; }
+  .vg-pl-review { border-style: solid; border-color: var(--color-warn); }
+  .vg-pl-review b { color: var(--color-fg); }
+
+  /* pay slips: one per provider, set out like the bottom of the pay sheet */
+  .vg-pl-slips { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); align-items: start; }
+  .vg-pl-slip { display: grid; gap: 2px; border-top: 3px solid var(--s0); }
+  .vg-pl-slip-top { display: flex; align-items: center; justify-content: space-between; gap: var(--cds-gap-sm); }
+  .vg-pl-slip-top .vg-h3 { margin: 0; font-size: var(--cds-font-size-heading); }
+  .vg-pl-slip .vg-big { margin-bottom: 0; }
+  .vg-pl-slip .vg-link { justify-self: start; }
+  .vg-link.vg-pl-primary { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .vg-link.vg-pl-primary:hover { background: var(--color-fg); opacity: 0.88; }
+  .vg-pl-sum { margin: var(--cds-gap-md) 0 var(--cds-gap-sm); display: grid; gap: 7px; font-variant-numeric: tabular-nums; }
+  .vg-pl-sum > div { display: flex; align-items: baseline; gap: 8px; }
+  .vg-pl-sum dt { color: var(--color-fg-muted); min-width: 0; }
+  .vg-pl-sum > div::after { content: ""; order: 1; flex: 1; min-width: 12px; border-bottom: 1px dotted var(--cds-border); transform: translateY(-3px); }
+  .vg-pl-sum dd { margin: 0; order: 2; white-space: nowrap; }
+  .vg-pl-sum .vg-pl-sum-total { border-top: 3px double var(--cds-border); padding-top: 8px; margin-top: 2px; }
+  .vg-pl-sum .vg-pl-sum-total dt, .vg-pl-sum .vg-pl-sum-total dd { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .vg-pl-sum .vg-pl-sum-total::after { border-bottom-color: transparent; }
+
+  .vg-pl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-sm) var(--cds-gap-lg); margin-top: var(--cds-gap-sm); }
+  .vg-pl-pair .vg-big { font-size: 1.9rem; }
+  .vg-pl-relay .vg-meter { height: 10px; border-radius: 5px; }
+  .vg-pl-relay .vg-meter span { border-radius: 5px; }
+  .vg-pl-meter-short span { background: var(--color-bad); }
+  .vg-pl-verdict { margin: 0 0 var(--cds-gap-sm); font-weight: var(--cds-font-weight-medium); }
+  .vg-pl-owed { list-style: none; margin: 0 0 var(--cds-gap-md); padding: 0; font-variant-numeric: tabular-nums; }
+  .vg-pl-owed li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--cds-gap-md); padding: 7px 0; border-bottom: 1px solid var(--color-border-line); }
+  .vg-pl-owed small { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin-left: 6px; }
+  .vg-pl-owed b { font-weight: var(--cds-font-weight-medium); margin-left: auto; }
+  .vg-pl-adjs { margin-top: var(--cds-gap-md); }
+  .vg-pl-x, .vg-pl-edit { appearance: none; border: 0; background: none; font: inherit; font-size: var(--cds-font-size-caption); color: var(--s0); cursor: pointer; padding: 4px 6px; border-radius: 6px; text-decoration: underline; text-underline-offset: 2px; }
+  .vg-pl-x { color: var(--color-fg-muted); }
+
+  .vg-pl-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--cds-gap-sm); }
+  .vg-pl-filter button { appearance: none; font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  .vg-pl-filter button small { color: var(--color-fg-muted); margin-left: 3px; }
+  .vg-pl-filter button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .vg-pl-filter button[aria-pressed="true"] small { color: inherit; opacity: 0.7; }
+
+  .vg-pl-table th, .vg-pl-table td { vertical-align: top; padding: 9px 6px; }
+  .vg-pl-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+  .vg-pl-table th:nth-child(-n+4), .vg-pl-table td:nth-child(-n+4) { text-align: left; }
+  .vg-pl-table td small { display: block; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-weight: 400; }
+  .vg-pl-table td b { font-weight: var(--cds-font-weight-medium); }
+  .vg-pl-table td:nth-child(2), .vg-pl-table td:nth-child(3) { white-space: normal; min-width: 70px; max-width: 112px; }
+  .vg-pl-table td:nth-child(10) { border-left: 1px solid var(--color-border-line); }
+  .vg-pl-table th:nth-child(10) { border-left: 1px solid var(--color-border-line); }
+  .vg-pl-table td:last-child, .vg-pl-table th:last-child { padding-right: 0; padding-left: 4px; position: sticky; right: 0; background: var(--color-panel); }
+  .vg-pl-scroll { container-type: inline-size; }
+  .vg-pl-editor form { position: sticky; left: 0; max-width: calc(100cqw - 2 * var(--cds-pad-md)); box-sizing: border-box; }
+  .vg-pl-editor > td:last-child { position: static; background: var(--color-bg); }
+  .vg-pl-svc { white-space: normal !important; min-width: 160px; max-width: 240px; text-align: left !important; }
+  .vg-pl-svc > span { display: block; }
+  .vg-pl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .vg-pl-tag { font-size: 11.5px; line-height: 1.5; padding: 0 7px; border-radius: 4px; background: var(--color-bg); border: 1px solid var(--color-border-line); color: var(--color-fg-muted); white-space: nowrap; }
+  .vg-pl-tag-edit { color: var(--s0); border-color: color-mix(in srgb, var(--s0) 45%, transparent); }
+  .vg-pl-tag-warn { color: var(--color-warn); border-color: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 9%, transparent); }
+  .vg-pl-flagged > td:first-child { box-shadow: inset 3px 0 0 var(--color-warn); padding-left: 10px !important; }
+  .vg-pl-out td { color: var(--color-fg-muted); }
+  .vg-pl-out td:nth-child(-n+9) { text-decoration: line-through; text-decoration-color: var(--cds-border); }
+  .vg-pl-out .vg-pl-svc small, .vg-pl-out .vg-pl-tags { text-decoration: none; display: inline-block; }
+  .vg-pl-table tfoot th, .vg-pl-table tfoot td { border-bottom: 0; border-top: 3px double var(--cds-border); font-weight: var(--cds-font-weight-medium); color: var(--color-fg); font-size: var(--cds-font-size-body); text-align: right; }
+  .vg-pl-table tfoot th { text-align: left; }
+  .vg-pl-empty { text-align: left !important; color: var(--color-fg-muted); }
+  .vg-pl-editor > td { background: var(--color-bg); text-align: left !important; white-space: normal !important; padding: var(--cds-pad-md) var(--cds-pad-md) var(--cds-pad-lg) !important; box-shadow: inset 3px 0 0 var(--s0); }
+  .vg-pl-editor .vg-note b { color: var(--color-fg); }
+  .vg-pl-inline { display: flex; flex-wrap: wrap; align-items: end; gap: var(--cds-gap-sm) var(--cds-gap-md); margin-top: var(--cds-gap-md); }
+  .vg-pl-inline .vg-link { margin-top: 0; height: 36px; }
+  .vg-pl-grow { flex: 1 1 220px; }
+  .vg-pl-grow input { width: 100%; }
+  .vg-pl-actions { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); margin-top: var(--cds-gap-md); }
+  .vg-pl-actions .vg-link { margin-top: 0; }
+
+  .vg-pl-savebar { min-height: 1.2em; }
+  .vg-pl-rates { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); margin: var(--cds-gap-md) 0; align-items: start; }
+  .vg-pl-rate { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); background: var(--color-bg); display: grid; gap: var(--cds-gap-sm); }
+  .vg-pl-rate .vg-link { justify-self: start; margin-top: 0; background: var(--color-panel); }
+  .vg-pl-ratelist { border-collapse: collapse; width: 100%; }
+  .vg-pl-ratelist td { padding: 3px 6px 3px 0; }
+  .vg-pl-ratelist td:first-child { width: 100%; }
+  .vg-pl-ratelist select { width: 100%; background: var(--color-panel); }
+  .vg-pl-pct, .vg-pl-unit { position: relative; display: inline-flex; align-items: center; }
+  .vg-pl-pct input { width: 78px; padding-right: 24px; background: var(--color-panel); }
+  .vg-pl-pct i, .vg-pl-unit i { position: absolute; font-style: normal; color: var(--color-fg-muted); pointer-events: none; }
+  .vg-pl-pct i { right: 9px; }
+  .vg-pl-unit i { left: 9px; }
+  .vg-pl-unit input { padding-left: 20px; }
+  .vg-pl-unit-after i { left: auto; right: 9px; }
+  .vg-pl-unit-after input { padding-left: 9px; padding-right: 24px; }
+  .vg-pl-credits { display: grid; gap: var(--cds-gap-md) var(--cds-gap-lg); grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-top: var(--cds-gap-md); }
+  .vg-pl-credit { display: grid; gap: 5px; justify-items: start; align-content: start; }
+  .vg-pl-credit > span:first-child { font-weight: var(--cds-font-weight-medium); }
+  .vg-pl-credit small { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.4; }
+  .vg-pl-cogs th:first-child, .vg-pl-cogs td:first-child { padding-left: 0; }
+  .vg-pl-cogs td { vertical-align: middle; }
+  .vg-pl-cogs th:nth-child(2), .vg-pl-cogs td:nth-child(2) { text-align: left; color: var(--color-fg-muted); }
+  .vg-pl-cogs .vg-pl-flagged > td:first-child { padding-left: 10px !important; }
+  @container (max-width: 620px) {
+    .vg-pl-slips { grid-template-columns: minmax(0, 1fr); }
+    .vg-pl-table th, .vg-pl-table td { padding: 8px 7px; }
+    .vg-pl-num { width: 88px; }
+  }
 </style>
 </head>
 <body>
@@ -443,6 +562,9 @@
       <button type="button" class="vg-nav-item" data-page="relay-spending">Spending</button>
       <button type="button" class="vg-nav-item" data-page="relay-flow">Money flow</button>
       <button type="button" class="vg-nav-item" data-page="relay-tx">Transactions</button>
+      <p class="vg-nav-group" id="nav-ledger">Payment Ledger</p>
+      <button type="button" class="vg-nav-item" data-page="ledger-pay">Pay Calculations</button>
+      <button type="button" class="vg-nav-item" data-page="ledger-cogs">COGS</button>
     </nav>
     <div class="vg-side-foot">
       <p id="updated">Loading…</p>
@@ -766,6 +888,27 @@
     </div>
   </section>
 
+  <section class="vg-page" id="ledger-pay" hidden>
+    <header class="vg-page-head vg-head-row">
+      <div class="vg-page-head">
+        <p class="vg-crumb">Payment Ledger</p>
+        <h2 class="vg-title">Pay Calculations</h2>
+        <p class="vg-meta" data-draw="ledger-meta"></p>
+      </div>
+      <div class="vg-seg" role="group" aria-label="Month" data-pl-months hidden></div>
+    </header>
+    <div class="vg-pl-stack" data-draw="ledger-pay"><p class="vg-note">Loading the ledger…</p></div>
+  </section>
+
+  <section class="vg-page" id="ledger-cogs" hidden>
+    <header class="vg-page-head">
+      <p class="vg-crumb">Payment Ledger</p>
+      <h2 class="vg-title">COGS</h2>
+      <p class="vg-meta">Commission rates, flat credits and the cost of goods for each service. Pay Calculations uses these.</p>
+    </header>
+    <div class="vg-pl-stack" data-draw="ledger-cogs"><p class="vg-note">Loading the ledger…</p></div>
+  </section>
+
   <section class="vg-page vg-guide" id="guide" hidden>
     <header class="vg-page-head">
       <h2 class="vg-title">Definitions</h2>
@@ -794,6 +937,9 @@
         <dt>Relay Banking</dt><dd>Balances and transactions copied from the clinic's Relay accounts. The date under each page title shows when they were last copied.</dd>
         <dt>Spending, or money out</dt><dd>Card purchases and payments that left the bank, counted on the clinic day they happened. Pending card charges are included.</dd>
         <dt>Money in</dt><dd>Deposits that arrived from outside the bank.</dd>
+        <dt>Payment Ledger</dt><dd>An estimate of what each provider is owed for a month. For each sale: what was paid, minus the tip, sales tax and COGS, is the net revenue. The provider's commission rate is applied to that, and the tip is added back in full. It opens with a separate owner code.</dd>
+        <dt>Flat credit</dt><dd>For a member visit, a package visit or a Groupon visit, the provider's net revenue is a set amount from the COGS page instead of what was collected that day.</dd>
+        <dt>COGS</dt><dd>Cost of goods sold: the product used up in one treatment. Set per service on the COGS page, or for one sale with Edit.</dd>
         <dt>Moves between accounts</dt><dd>Transfers from one Relay account to another are not spending or income. They only appear on the Money flow page.</dd>
       </dl>
     </div>
@@ -801,7 +947,8 @@
   </main>
 </div></div>
 <script src="d3.min.js"></script>
-<script src="shim.js?v=202611291545"></script>
-<script src="app.js?v=202611291545"></script>
+<script src="shim.js?v=202611291700"></script>
+<script src="app.js?v=202611291700"></script>
+<script src="ledger.js?v=202611291700"></script>
 </body>
 </html>

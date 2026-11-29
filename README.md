@@ -26,3 +26,10 @@ When `app.js` or `shim.js` changes, bump the `?v=` number on their script tags a
 That makes browsers fetch the new file with the new page, so the two never get out of step.
 
 To change the goals (150 members, 40% conversion), edit the constants at the top of `app.js`.
+
+## Payment Ledger
+
+`ledger.js` draws the two Payment Ledger pages (Pay Calculations and COGS). It loads from the `pay-ledger`
+Supabase function, which checks the site code and a second owner code (`app_settings.owner_code_hash`) on every
+request. Tables: `pay_history` (months copied from the earlier pay workbooks), `pay_sale_edits`, `pay_adjustments`,
+`pay_payouts`, and the `pay_config` setting (COGS per service, flat credits, commission rates by month).
