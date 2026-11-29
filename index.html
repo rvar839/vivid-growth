@@ -336,6 +336,43 @@
   .vg-acts-plan .vg-act-n { grid-row: auto; align-self: center; }
   .vg-acts-plan .vg-act-name { font-weight: 400; font-size: var(--cds-font-size-heading); }
   .vg-act-none { margin: var(--cds-gap-sm) 0 0; color: var(--color-fg-muted); }
+  /* ---------- Relay Banking pages ---------- */
+  .vg-nav-group { margin-top: var(--cds-gap-lg); padding-top: var(--cds-gap-md); border-top: 1px solid var(--color-border-line); }
+  .vg-head-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--cds-gap-sm) var(--cds-gap-md); }
+  .vg-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: 999px; background: var(--color-panel); padding: 2px; }
+  .vg-seg button { appearance: none; border: 0; background: none; font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); padding: 5px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .vg-seg button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); font-weight: var(--cds-font-weight-medium); }
+  .vg-seg button:focus-visible { outline: 2px solid var(--s0); outline-offset: 2px; }
+  .vg-pos { color: var(--color-ok); }
+  .vg-neg { color: var(--color-bad); }
+  .vg-relay-tiles .vg-big { font-size: 2rem; }
+  .vg-wide { min-width: 820px; }
+  .vg-split { display: flex; height: 34px; border-radius: 6px; overflow: hidden; margin: var(--cds-gap-md) 0 var(--cds-gap-sm); gap: 2px; }
+  .vg-split span { display: block; min-width: 2px; }
+  .vg-split-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-sm) var(--cds-gap-md); }
+  .vg-split-list li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 8px; align-items: baseline; }
+  .vg-split-list i { width: 10px; height: 10px; border-radius: 2px; align-self: center; }
+  .vg-split-list b { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+  .vg-split-list small { grid-column: 2; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .vg-bank th, .vg-bank td { text-align: left; vertical-align: top; }
+  .vg-bank th:last-child, .vg-bank td:last-child { text-align: right; padding-right: 0; }
+  .vg-bank td:first-child { color: var(--color-fg-muted); }
+  .vg-bank td:nth-child(2) { font-weight: var(--cds-font-weight-medium); white-space: normal; min-width: 150px; }
+  .vg-bank .vg-hook-sub { display: block; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-weight: 400; }
+  .vg-bank .vg-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; }
+  .vg-bank td.vg-hook-empty { color: var(--color-fg-muted); font-weight: 400; }
+  .vg-buckets td:first-child { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .vg-buckets .vg-meter { width: 120px; margin: 6px 0 0 auto; }
+  .vg-flow-node { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-caption); fill: var(--color-fg); paint-order: stroke; stroke: var(--color-panel); stroke-width: 4px; stroke-linejoin: round; }
+  .vg-flow-node tspan.vg-flow-amt { fill: var(--cds-text-secondary); }
+  .vg-tree-name { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); fill: var(--color-fg); }
+  .vg-tree-amt { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-caption); fill: var(--cds-text-secondary); font-variant-numeric: tabular-nums; }
+  @container (max-width: 620px) {
+    .vg-relay-tiles .vg-big { font-size: 1.5rem; }
+    .vg-bank th:nth-child(3), .vg-bank td:nth-child(3) { display: none; }
+    .vg-bank th, .vg-bank td { padding-left: 4px; padding-right: 4px; }
+    .vg-bank td:nth-child(2) { min-width: 0; }
+  }
 </style>
 </head>
 <body>
@@ -366,6 +403,11 @@
       <button type="button" class="vg-nav-item" data-page="team">Team</button>
       <button type="button" class="vg-nav-item" data-page="misc">Misc</button>
       <button type="button" class="vg-nav-item" data-page="webhooks">Webhooks</button>
+      <p class="vg-nav-group" id="nav-relay">Relay Banking</p>
+      <button type="button" class="vg-nav-item" data-page="relay-cash">Banking</button>
+      <button type="button" class="vg-nav-item" data-page="relay-spending">Spending</button>
+      <button type="button" class="vg-nav-item" data-page="relay-flow">Money flow</button>
+      <button type="button" class="vg-nav-item" data-page="relay-tx">Transactions</button>
     </nav>
     <div class="vg-side-foot">
       <p id="updated">Loading…</p>
@@ -639,6 +681,149 @@
     </div>
   </section>
 
+  <section class="vg-page" id="relay-cash" hidden>
+    <header class="vg-page-head vg-head-row">
+      <div class="vg-page-head">
+        <p class="vg-crumb">Relay Banking</p>
+        <h2 class="vg-title">Banking</h2>
+        <p class="vg-meta" data-draw="relay-meta"></p>
+      </div>
+      <div class="vg-seg" role="group" aria-label="Period">
+        <button type="button" data-relay-period="month" aria-pressed="true">This month</button>
+        <button type="button" data-relay-period="30" aria-pressed="false">Last 30 days</button>
+        <button type="button" data-relay-period="all" aria-pressed="false">All time</button>
+      </div>
+    </header>
+    <p class="vg-status" data-draw="relay-status" hidden></p>
+    <div class="vg-cards vg-relay-tiles" data-draw="relay-tiles-cash">—</div>
+    <div class="vg-card">
+      <h3 class="vg-h3">Money in and money out, day by day</h3>
+      <ul class="vg-legend"><li><i data-swatch="1"></i>Came in from outside</li><li><i data-swatch="2"></i>Left the bank</li></ul>
+      <div class="vg-chart" data-draw="relay-chart-inout" data-label="Money that came into the bank and money that left it on each day">—</div>
+      <p class="vg-note vg-wk-note">Moves between your own Relay accounts are left out, so nothing is counted twice.</p>
+    </div>
+    <div class="vg-two">
+      <div class="vg-card">
+        <h3 class="vg-h3">What is in each account right now</h3>
+        <div class="vg-chart vg-chart-short" data-draw="relay-chart-accounts" data-label="Current balance of each open Relay account">—</div>
+        <p class="vg-note vg-wk-note" data-draw="relay-accounts-note"></p>
+      </div>
+      <div class="vg-card">
+        <h3 class="vg-h3">Where the outside money came from</h3>
+        <div class="vg-chart vg-chart-short" data-draw="relay-chart-sources" data-label="Money received from outside the bank, by who sent it">—</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="vg-page" id="relay-spending" hidden>
+    <header class="vg-page-head vg-head-row">
+      <div class="vg-page-head">
+        <p class="vg-crumb">Relay Banking</p>
+        <h2 class="vg-title">Spending</h2>
+        <p class="vg-meta" data-draw="relay-meta"></p>
+      </div>
+      <div class="vg-seg" role="group" aria-label="Period">
+        <button type="button" data-relay-period="month" aria-pressed="true">This month</button>
+        <button type="button" data-relay-period="30" aria-pressed="false">Last 30 days</button>
+        <button type="button" data-relay-period="all" aria-pressed="false">All time</button>
+      </div>
+    </header>
+    <p class="vg-status" data-draw="relay-status" hidden></p>
+    <div class="vg-cards vg-relay-tiles" data-draw="relay-tiles-spend">—</div>
+    <div class="vg-card">
+      <div class="vg-row"><h3 class="vg-h3">Spending as it adds up</h3><p class="vg-meta" data-draw="relay-burn-note"></p></div>
+      <div class="vg-chart" data-draw="relay-chart-burn" data-label="Running total of money spent across the period, with each day's spending underneath">—</div>
+    </div>
+    <div class="vg-card">
+      <h3 class="vg-h3">Where every dollar went</h3>
+      <ul class="vg-legend" data-draw="relay-cat-legend"></ul>
+      <div class="vg-chart" data-draw="relay-chart-treemap" data-label="Each merchant drawn as a tile sized by how much was spent there, coloured by category">—</div>
+      <p class="vg-note vg-wk-note">Each tile is one merchant. Bigger tile, more money. Hover or tap for the detail.</p>
+    </div>
+    <div class="vg-two">
+      <div class="vg-card">
+        <h3 class="vg-h3">By category</h3>
+        <div class="vg-chart vg-chart-short" data-draw="relay-chart-cats" data-label="Spending by category">—</div>
+      </div>
+      <div class="vg-card">
+        <h3 class="vg-h3">Top merchants</h3>
+        <div class="vg-chart vg-chart-short" data-draw="relay-chart-merchants" data-label="The merchants with the most spending">—</div>
+      </div>
+    </div>
+    <div class="vg-two">
+      <div class="vg-card">
+        <h3 class="vg-h3">By card</h3>
+        <div class="vg-chart vg-chart-short" data-draw="relay-chart-cards" data-label="Spending on each card">—</div>
+      </div>
+      <div class="vg-card">
+        <h3 class="vg-h3">By day of the week</h3>
+        <div class="vg-chart vg-chart-short" data-draw="relay-chart-weekdays" data-label="Spending by day of the week">—</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="vg-page" id="relay-flow" hidden>
+    <header class="vg-page-head vg-head-row">
+      <div class="vg-page-head">
+        <p class="vg-crumb">Relay Banking</p>
+        <h2 class="vg-title">Money flow</h2>
+        <p class="vg-meta" data-draw="relay-meta"></p>
+      </div>
+      <div class="vg-seg" role="group" aria-label="Period">
+        <button type="button" data-relay-period="month" aria-pressed="true">This month</button>
+        <button type="button" data-relay-period="30" aria-pressed="false">Last 30 days</button>
+        <button type="button" data-relay-period="all" aria-pressed="false">All time</button>
+      </div>
+    </header>
+    <p class="vg-status" data-draw="relay-status" hidden></p>
+    <div class="vg-card">
+      <div class="vg-row"><h3 class="vg-h3">How every dollar deposited was split</h3><p class="vg-meta" data-draw="relay-split-note"></p></div>
+      <div data-draw="relay-split">—</div>
+    </div>
+    <div class="vg-card">
+      <h3 class="vg-h3">From deposit to bucket to bill</h3>
+      <ul class="vg-legend"><li><i data-swatch="1"></i>Outside money</li><li><i data-swatch="0"></i>Your accounts</li><li><i data-swatch="2"></i>Spent</li><li><i style="background: var(--color-ok)"></i>Still in the bank</li></ul>
+      <div class="vg-scroll"><div class="vg-chart vg-wide" data-draw="relay-sankey" data-label="Flow of money from outside sources through each Relay account to spending categories or what is still in the bank">—</div></div>
+      <p class="vg-note vg-wk-note">Read left to right. The thicker the band, the more money. Flows under $1 are left out.</p>
+    </div>
+    <div class="vg-card">
+      <h3 class="vg-h3">Each account: what came in, what went out</h3>
+      <div class="vg-scroll">
+        <table class="vg-table vg-buckets">
+          <thead><tr><th>Account</th><th>Came in</th><th>Spent</th><th>Moved on</th><th>In the account now</th></tr></thead>
+          <tbody data-draw="relay-bucket-rows"></tbody>
+        </table>
+      </div>
+      <p class="vg-note vg-wk-note">Came in counts outside deposits and transfers from other accounts. Moved on is money sent to another of your accounts. The bar shows how much of what came in has gone out again.</p>
+    </div>
+  </section>
+
+  <section class="vg-page" id="relay-tx" hidden>
+    <header class="vg-page-head vg-head-row">
+      <div class="vg-page-head">
+        <p class="vg-crumb">Relay Banking</p>
+        <h2 class="vg-title">Transactions</h2>
+        <p class="vg-meta" data-draw="relay-meta"></p>
+      </div>
+      <div class="vg-seg" role="group" aria-label="Period">
+        <button type="button" data-relay-period="month" aria-pressed="true">This month</button>
+        <button type="button" data-relay-period="30" aria-pressed="false">Last 30 days</button>
+        <button type="button" data-relay-period="all" aria-pressed="false">All time</button>
+      </div>
+    </header>
+    <p class="vg-status" data-draw="relay-status" hidden></p>
+    <div class="vg-card">
+      <div class="vg-row"><h3 class="vg-h3">Money in and out of the bank</h3><p class="vg-meta" data-draw="relay-tx-summary"></p></div>
+      <div class="vg-scroll">
+        <table class="vg-table vg-bank">
+          <thead><tr><th>When</th><th>Who</th><th>Account and card</th><th>Amount</th></tr></thead>
+          <tbody data-draw="relay-tx-rows"></tbody>
+        </table>
+      </div>
+      <p class="vg-note vg-wk-note">Newest first. Transfers between your own accounts are not listed.</p>
+    </div>
+  </section>
+
   <section class="vg-page vg-guide" id="guide" hidden>
     <header class="vg-page-head">
       <h2 class="vg-title">Definitions</h2>
@@ -662,7 +847,11 @@
         <dt>Still deciding</dt><dd>A new client who has come in, is inside their first 30 days and has not bought a membership or package yet. After 30 days they count as did not join.</dd>
         <dt>Running conversion</dt><dd>All new clients who joined, divided by all new clients, across the weeks shown.</dd>
         <dt>Memberships started, by provider</dt><dd>A new membership is credited to the provider the client saw that day or the day before. Monthly dues are not counted as new memberships.</dd>
-        <dt>Not included</dt><dd>Costs, profit and ad spend. Mangomint does not send them.</dd>
+        <dt>Not included</dt><dd>Costs and profit are not part of the Mangomint pages. Spending is on the Relay Banking pages.</dd>
+        <dt>Relay Banking</dt><dd>Balances and transactions copied from the clinic's Relay accounts. The date under each page title shows when they were last copied.</dd>
+        <dt>Spending, or money out</dt><dd>Card purchases and payments that left the bank, counted on the clinic day they happened. Pending card charges are included.</dd>
+        <dt>Money in</dt><dd>Deposits that arrived from outside the bank.</dd>
+        <dt>Moves between accounts</dt><dd>Transfers from one Relay account to another are not spending or income. They only appear on the Money flow page.</dd>
       </dl>
     </div>
   </section>

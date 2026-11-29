@@ -661,13 +661,14 @@
     const rowH = 30, top = o.ref ? 20 : 4;
     const f = frame(el, rows.length * rowH + top + 6);
     const ml = Math.min(f.w * 0.46, widest(f.svg, rows.map((r) => r[o.label])) + 10);
-    const mr = widest(f.svg, rows.map((r) => o.fmt(+r[o.key])), 'vg-label') + 10;
+    const val = (r) => (o.text ? o.text(r) : o.fmt(+r[o.key]));
+    const mr = widest(f.svg, rows.map(val), 'vg-label') + 10;
     const x = d3.scaleLinear().domain([0, Math.max(d3.max(rows, (r) => +r[o.key]) || 1, o.ref || 0)]).range([ml, f.w - mr]);
     const g = f.svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${top + i * rowH})`);
     g.append('text').attr('class', 'vg-tick').attr('x', ml - 8).attr('y', rowH / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((r) => r[o.label]);
     g.append('rect').attr('x', ml).attr('y', 5).attr('height', rowH - 10).attr('rx', 3)
       .attr('width', (r) => Math.max(1, x(+r[o.key]) - ml)).style('fill', (r) => o.color(r));
-    g.append('text').attr('class', 'vg-label').attr('x', (r) => x(+r[o.key]) + 6).attr('y', rowH / 2).attr('dy', '0.32em').text((r) => o.fmt(+r[o.key]));
+    g.append('text').attr('class', 'vg-label').attr('x', (r) => x(+r[o.key]) + 6).attr('y', rowH / 2).attr('dy', '0.32em').text(val);
     if (o.ref) {
       f.svg.append('line').attr('x1', x(o.ref)).attr('x2', x(o.ref)).attr('y1', top - 4).attr('y2', f.h - 4)
         .style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '5 4').style('stroke-width', 1.5);
@@ -1028,6 +1029,466 @@
     const s = dash.data('webhooks');
     const n = s.status === 'ok' ? s.data.length : 0;
     el.textContent = n ? `Showing ${n} · latest ${stamp(new Date(s.data[0].received_at))}` : '';
+  });
+
+  // ---------- Relay Banking: balances, spending and the flow of money through the accounts ----------
+  // relay_tx is every payment into or out of the bank; relay_moves is transfers between the clinic's own accounts.
+
+  const isoDay = d3.utcFormat('%Y-%m-%d');
+  const dayLabel = (iso) => d3.utcFormat('%b %-d')(parseMonth(iso));
+  const addDays = (iso, n) => isoDay(d3.utcDay.offset(parseMonth(iso), n));
+  const daysFrom = (a, b) => d3.utcDay.range(parseMonth(a), d3.utcDay.offset(parseMonth(b), 1)).map(isoDay);
+  const tidyName = (t) => {
+    const s = String(t || 'Unknown').replace(/\s*\|\s*/g, ' · ').replace(/\s+/g, ' ').trim();
+    return s.length > 3 && s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s; // SCHWAB BANK reads better as Schwab Bank
+  };
+  const OTHER_CAT = 'Uncategorized';
+  const STILL = 'Still in the bank', BEFORE = 'Already in the bank';
+  let relayPeriod = 'month';
+
+  const relayRows = (id) => { const s = dash.data(id); return s.status === 'ok' ? s.data : null; };
+  const relayReady = () => !!(relayRows('relay_tx') && relayRows('relay_moves') && relayRows('relay_accounts') && relayRows('relay_meta'));
+  const relayWait = () => (window.VG_RELAY === 'error' ? 'The bank numbers could not be loaded. Use Refresh to try again.' : 'Loading the bank numbers…');
+  function relayGuard(el) { if (relayReady()) return true; el.textContent = relayWait(); return false; }
+
+  // the dates the chosen period covers, and the stretch just before it to compare against
+  function relayRange() {
+    const meta = relayRows('relay_meta')[0] || {};
+    const today = meta.today, first = meta.first_day || today;
+    if (relayPeriod === '30') return { from: addDays(today, -29), to: today, prevFrom: addDays(today, -59), prevTo: addDays(today, -30), name: 'the last 30 days', prevName: 'the 30 days before' };
+    if (relayPeriod === 'all') return { from: first, to: today, name: 'all time' };
+    const start = today.slice(0, 8) + '01', d = parseMonth(today);
+    const prevStart = isoDay(d3.utcMonth.offset(parseMonth(start), -1));
+    const prevLast = addDays(start, -1);
+    const sameDay = prevStart.slice(0, 8) + today.slice(8);
+    return { from: start, to: today, prevFrom: prevStart, prevTo: sameDay < prevLast ? sameDay : prevLast, name: monthYear(d) + ' so far', prevName: 'this point in ' + d3.utcFormat('%B')(parseMonth(prevStart)) };
+  }
+  const inRange = (r, a, b) => r.day >= a && r.day <= b;
+  function relayTx() {
+    const g = relayRange();
+    const all = relayRows('relay_tx').map((r) => ({ ...r, amount: +r.amount, name: tidyName(r.name), category: r.category || OTHER_CAT }));
+    const now = all.filter((r) => inRange(r, g.from, g.to));
+    const prev = g.prevFrom ? all.filter((r) => inRange(r, g.prevFrom, g.prevTo)) : [];
+    const out = now.filter((r) => r.dir === 'out'), inn = now.filter((r) => r.dir === 'in');
+    return { g, now, out, inn, prevOut: prev.filter((r) => r.dir === 'out'), prevIn: prev.filter((r) => r.dir === 'in'), hasPrev: !!g.prevFrom };
+  }
+  const total = (rows) => d3.sum(rows, (r) => r.amount);
+  // add rows up under a key, largest first; the label is the spelling seen most recently
+  function tally(rows, keyOf, labelOf) {
+    const m = new Map();
+    for (const r of rows) {
+      const k = keyOf(r);
+      const e = m.get(k) || m.set(k, { key: k, label: (labelOf || keyOf)(r), amount: 0, count: 0, row: r }).get(k);
+      e.amount += r.amount; e.count += 1;
+    }
+    return [...m.values()].sort((a, b) => b.amount - a.amount);
+  }
+  // one colour per category, biggest first; anything past the five series colours is grey
+  function catColors(out) {
+    const cats = tally(out, (r) => r.category);
+    const color = new Map(cats.map((c, i) => [c.key, i < dash.colors.length ? dash.colors[i] : MUTED]));
+    return { cats, of: (c) => color.get(c) || MUTED };
+  }
+  const dollars = (v) => (Math.abs(v) < 10 ? cents(v) : money(v));
+  const share = (v, t) => (t ? Math.round((v / t) * 100) + '%' : '—');
+  const card = (k, big, note, cls) => {
+    const c = mk('div', 'vg-card');
+    c.append(mk('p', 'vg-k', k), mk('p', 'vg-big' + (cls ? ' ' + cls : ''), big));
+    if (note) c.append(mk('p', 'vg-note', note));
+    return c;
+  };
+  const empty = (el, text) => { el.textContent = text; };
+
+  dash.draw('relay-meta', (el) => {
+    if (!relayReady()) { el.textContent = ''; return; }
+    const g = relayRange(), meta = relayRows('relay_meta')[0] || {};
+    const span = relayPeriod === 'all' ? `Since ${dayLabel(g.from)}` : relayPeriod === '30' ? `${dayLabel(g.from)} to ${dayLabel(g.to)}` : g.name[0].toUpperCase() + g.name.slice(1);
+    el.textContent = span + (meta.synced_at ? ` · copied from Relay ${stamp(new Date(meta.synced_at))}` : '');
+  });
+  dash.draw('relay-status', (el) => {
+    el.hidden = relayReady();
+    el.textContent = relayReady() ? '' : relayWait();
+  });
+
+  // ----- Banking -----
+  dash.draw('relay-tiles-cash', (box) => {
+    if (!relayGuard(box)) return;
+    const acc = relayRows('relay_accounts'), t = relayTx();
+    const cash = d3.sum(acc, (a) => +a.balance), pend = d3.sum(acc, (a) => +a.pending);
+    const inn = total(t.inn), out = total(t.out), net = inn - out;
+    box.replaceChildren(
+      card('Cash in the bank right now', cents(cash), pend ? `${cents(pend)} of it is held for pending card charges` : `Across ${plural(acc.filter((a) => +a.balance > 0).length, 'account', 'accounts')}`),
+      card('Money in', cents(inn), t.inn.length ? plural(t.inn.length, 'deposit', 'deposits') + (t.hasPrev ? ` · ${cents(total(t.prevIn))} by ${t.g.prevName}` : '') : 'No deposits in this period'),
+      card('Money out', cents(out), t.out.length ? plural(t.out.length, 'payment', 'payments') + (t.hasPrev ? ` · ${cents(total(t.prevOut))} by ${t.g.prevName}` : '') : 'Nothing spent in this period'),
+      card(net >= 0 ? 'Kept' : 'Spent more than came in', (net < 0 ? '−' : '+') + cents(Math.abs(net)), 'Money in minus money out', net >= 0 ? 'vg-pos' : 'vg-neg'),
+    );
+  });
+
+  dash.draw('relay-chart-inout', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx();
+    if (!t.now.length) return empty(el, 'Nothing came in or went out in this period.');
+    const firstDay = d3.min(t.now, (r) => r.day);
+    let days = daysFrom(relayPeriod === 'all' ? firstDay : t.g.from, t.g.to);
+    if (days.length > 92) days = days.slice(-92);
+    const by = new Map(days.map((d) => [d, { day: d, inn: 0, out: 0, ins: [], outs: [] }]));
+    for (const r of t.now) { const e = by.get(r.day); if (!e) continue; if (r.dir === 'in') { e.inn += r.amount; e.ins.push(r); } else { e.out += r.amount; e.outs.push(r); } }
+    const rows = [...by.values()];
+    const f = frame(el, 280);
+    const up = d3.max(rows, (r) => r.inn) || 0, down = d3.max(rows, (r) => r.out) || 0;
+    const y = d3.scaleLinear().domain([-down * 1.1 || -1, up * 1.1 || 1]).nice(5);
+    const fmt = (v) => thousands(Math.abs(v));
+    const ml = widest(f.svg, y.ticks(5).map(fmt)) + 12, top = 10, base = f.h - 24;
+    y.range([base, top]);
+    const x = d3.scaleBand().domain(days).range([ml, f.w - 4]).padding(days.length > 45 ? 0.15 : 0.25);
+    yGrid(f, y, ml, f.w - 4, fmt);
+    f.svg.append('line').attr('x1', ml).attr('x2', f.w - 4).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-reference)');
+    const g = f.svg.append('g').selectAll('g').data(rows).join('g');
+    g.filter((r) => r.inn > 0).append('rect').attr('x', (r) => x(r.day)).attr('width', x.bandwidth()).attr('rx', Math.min(3, x.bandwidth() / 2))
+      .attr('y', (r) => y(r.inn)).attr('height', (r) => Math.max(1, y(0) - y(r.inn) - 1)).style('fill', dash.colors[1]);
+    g.filter((r) => r.out > 0).append('rect').attr('x', (r) => x(r.day)).attr('width', x.bandwidth()).attr('rx', Math.min(3, x.bandwidth() / 2))
+      .attr('y', y(0) + 1).attr('height', (r) => Math.max(1, y(-r.out) - y(0) - 1)).style('fill', dash.colors[2]);
+    const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((f.w - ml) / 62))));
+    f.svg.append('g').selectAll('text').data(days.filter((d, i) => (days.length - 1 - i) % every === 0)).join('text').attr('class', 'vg-tick')
+      .attr('text-anchor', 'middle').attr('x', (d) => x(d) + x.bandwidth() / 2).attr('y', base + 16).text(dayLabel);
+    const top3 = (list) => tally(list, (r) => r.name.toLowerCase(), (r) => r.name).slice(0, 3).map((m) => `  ${m.label}: ${cents(m.amount)}`);
+    hover(g.append('rect').attr('x', (r) => x(r.day) - x.step() * x.padding() / 2).attr('width', x.step()).attr('y', top).attr('height', base - top).style('fill', 'transparent'), f,
+      (r) => [d3.utcFormat('%A, %b %-d')(parseMonth(r.day)), `In: ${cents(r.inn)}`, ...top3(r.ins), `Out: ${cents(r.out)}`, ...top3(r.outs)]);
+  });
+
+  dash.draw('relay-chart-accounts', (el) => {
+    if (!relayGuard(el)) return;
+    const rows = relayRows('relay_accounts').filter((a) => +a.balance > 0);
+    if (!rows.length) return empty(el, 'Every account is at zero.');
+    hBars(el, rows, {
+      label: 'name', key: 'balance', fmt: money, text: (r) => cents(+r.balance), color: () => dash.colors[0],
+      tip: (r) => [`${r.name} ··${r.last4}`, `Balance: ${cents(+r.balance)}`, `Free to spend: ${cents(+r.available)}`, ...(+r.pending ? [`Held for pending charges: ${cents(+r.pending)}`] : [])],
+    });
+  });
+  dash.draw('relay-accounts-note', (el) => {
+    if (!relayReady()) { el.textContent = ''; return; }
+    const zero = relayRows('relay_accounts').filter((a) => !(+a.balance > 0)).map((a) => a.name);
+    el.textContent = zero.length ? `At zero: ${zero.join(', ')}.` : '';
+  });
+  dash.draw('relay-chart-sources', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx();
+    const rows = tally(t.inn, (r) => r.name.toLowerCase(), (r) => r.name).slice(0, 8);
+    if (!rows.length) return empty(el, 'No deposits in this period.');
+    const sum = total(t.inn);
+    hBars(el, rows, {
+      label: 'label', key: 'amount', fmt: money, text: (r) => `${dollars(r.amount)} · ${share(r.amount, sum)}`, color: () => dash.colors[1],
+      tip: (r) => [r.label, `Received: ${cents(r.amount)}`, plural(r.count, 'deposit', 'deposits'), `Into ${r.row.account}`],
+    });
+  });
+
+  // ----- Spending -----
+  dash.draw('relay-tiles-spend', (box) => {
+    if (!relayGuard(box)) return;
+    const t = relayTx(), spent = total(t.out);
+    const firstDay = relayPeriod === 'all' ? (d3.min(t.out, (r) => r.day) || t.g.to) : t.g.from;
+    const days = daysFrom(firstDay, t.g.to).length;
+    const big = t.out.reduce((a, r) => (!a || r.amount > a.amount ? r : a), null);
+    const prev = total(t.prevOut), diff = spent - prev;
+    box.replaceChildren(
+      card('Spent', cents(spent), t.hasPrev ? (prev ? `${diff >= 0 ? cents(diff) + ' more' : cents(-diff) + ' less'} than by ${t.g.prevName}` : `Nothing was spent by ${t.g.prevName}`) : `Since ${dayLabel(firstDay)}`),
+      card('Average per day', cents(days ? spent / days : 0), `Over ${plural(days, 'day', 'days')}`),
+      card('Payments', int(t.out.length), t.out.length ? `${cents(spent / t.out.length)} each on average` : 'None in this period'),
+      card('Largest single payment', big ? cents(big.amount) : '—', big ? `${big.name} · ${dayLabel(big.day)}` : ''),
+    );
+  });
+
+  dash.draw('relay-burn-note', (el) => {
+    if (!relayReady()) { el.textContent = ''; return; }
+    const t = relayTx();
+    el.textContent = t.hasPrev && t.prevOut.length ? `Dashed line: ${t.g.prevName.replace('this point in ', '')}` : '';
+  });
+  dash.draw('relay-chart-burn', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx();
+    if (!t.out.length) return empty(el, 'Nothing was spent in this period.');
+    const start = relayPeriod === 'all' ? d3.min(t.out, (r) => r.day) : t.g.from;
+    const days = daysFrom(start, t.g.to);
+    const perDay = d3.rollup(t.out, total, (r) => r.day);
+    let run = 0;
+    const rows = days.map((d) => { const v = perDay.get(d) || 0; run += v; return { day: d, spent: v, run }; });
+    // the stretch before, laid over the same day numbers
+    let prevRows = [];
+    if (t.hasPrev && t.prevOut.length) {
+      const pd = d3.rollup(t.prevOut, total, (r) => r.day); let pr = 0;
+      prevRows = daysFrom(t.g.prevFrom, t.g.prevTo).slice(0, days.length).map((d, i) => { pr += pd.get(d) || 0; return { i, run: pr }; });
+    }
+    const f = frame(el, 300);
+    const last = rows[rows.length - 1], endLabel = money(last.run);
+    const y = d3.scaleLinear().domain([0, Math.max(last.run, d3.max(prevRows, (r) => r.run) || 0) * 1.1 || 1]).nice(4);
+    const ml = widest(f.svg, y.ticks(4).map(thousands)) + 12, mr = widest(f.svg, [endLabel], 'vg-label') + 14, top = 14, base = f.h - 24;
+    y.range([base, top]);
+    const x = d3.scaleBand().domain(days).range([ml, f.w - mr]).padding(0.25);
+    const cx = (d) => x(d) + x.bandwidth() / 2;
+    yGrid(f, y, ml, f.w - mr, thousands);
+    f.svg.append('g').selectAll('rect').data(rows.filter((r) => r.spent > 0)).join('rect').attr('x', (r) => x(r.day)).attr('width', x.bandwidth())
+      .attr('y', (r) => y(r.spent)).attr('height', (r) => Math.max(1, base - y(r.spent))).attr('rx', Math.min(3, x.bandwidth() / 2)).style('fill', dash.colors[2]).style('opacity', 0.45);
+    if (prevRows.length > 1) {
+      f.svg.append('path').datum(prevRows).attr('fill', 'none').style('stroke', 'var(--cds-chart-reference)').style('stroke-width', 1.5).style('stroke-dasharray', '5 4')
+        .attr('d', d3.line().curve(d3.curveStepAfter).x((r) => cx(days[r.i])).y((r) => y(r.run)));
+    }
+    f.svg.append('path').datum(rows).attr('fill', 'none').style('stroke', dash.colors[2]).style('stroke-width', 2.5).style('stroke-linejoin', 'round')
+      .attr('d', d3.line().curve(d3.curveStepAfter).x((r) => cx(r.day)).y((r) => y(r.run)));
+    f.svg.append('circle').attr('r', 4).attr('cx', cx(last.day)).attr('cy', y(last.run)).style('fill', dash.colors[2]);
+    f.svg.append('text').attr('class', 'vg-label').attr('x', cx(last.day) + 8).attr('y', y(last.run)).attr('dy', '0.32em').text(endLabel);
+    const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((f.w - ml - mr) / 62))));
+    f.svg.append('g').selectAll('text').data(days.filter((d, i) => i % every === 0)).join('text').attr('class', 'vg-tick')
+      .attr('text-anchor', 'middle').attr('x', cx).attr('y', base + 16).text(dayLabel);
+    const byDay = d3.group(t.out, (r) => r.day);
+    hover(f.svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', (r) => x(r.day) - x.step() * x.padding() / 2).attr('width', x.step())
+      .attr('y', top).attr('height', base - top).style('fill', 'transparent'), f,
+      (r) => [d3.utcFormat('%A, %b %-d')(parseMonth(r.day)), `Spent that day: ${cents(r.spent)}`,
+        ...tally(byDay.get(r.day) || [], (q) => q.name.toLowerCase(), (q) => q.name).slice(0, 4).map((m) => `  ${m.label}: ${cents(m.amount)}`), `Total so far: ${cents(r.run)}`]);
+  });
+
+  dash.draw('relay-cat-legend', (ul) => {
+    if (!relayReady()) { ul.replaceChildren(); return; }
+    const c = catColors(relayTx().out);
+    const shown = c.cats.slice(0, dash.colors.length), rest = c.cats.length - shown.length;
+    ul.replaceChildren(...shown.map((k) => { const li = mk('li', null, k.key), i = mk('i'); i.style.background = c.of(k.key); li.prepend(i); return li; }),
+      ...(rest > 0 ? [(() => { const li = mk('li', null, 'Everything else'), i = mk('i'); i.style.background = MUTED; li.prepend(i); return li; })()] : []));
+  });
+  dash.draw('relay-chart-treemap', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx();
+    if (!t.out.length) return empty(el, 'Nothing was spent in this period.');
+    const c = catColors(t.out), sum = total(t.out);
+    const f = frame(el, f0(el));
+    const root = d3.hierarchy({ children: c.cats.map((k) => ({ cat: k.key, children: tally(t.out.filter((r) => r.category === k.key), (r) => r.name.toLowerCase(), (r) => r.name).map((m) => ({ ...m, cat: k.key })) })) })
+      .sum((d) => d.amount || 0).sort((a, b) => b.value - a.value);
+    d3.treemap().size([f.w, f.h]).paddingInner(3).paddingTop(0).round(true)(root);
+    const g = f.svg.append('g').selectAll('g').data(root.leaves()).join('g').attr('transform', (d) => `translate(${d.x0},${d.y0})`);
+    const w = (d) => Math.max(0, d.x1 - d.x0), h = (d) => Math.max(0, d.y1 - d.y0);
+    g.append('rect').attr('width', w).attr('height', h).attr('rx', 4).style('fill', (d) => c.of(d.data.cat)).style('fill-opacity', 0.2)
+      .style('stroke', (d) => c.of(d.data.cat)).style('stroke-width', 1.5);
+    const fit = (s, px) => { const n = Math.floor((px - 16) / 6.9); return n < 3 ? '' : s.length <= n ? s : s.slice(0, n - 1).trimEnd() + '…'; };
+    g.filter((d) => h(d) >= 24).append('text').attr('class', 'vg-tree-name').attr('x', 8).attr('y', 17).text((d) => fit(d.data.label, w(d)));
+    g.filter((d) => h(d) >= 42 && w(d) >= 60).append('text').attr('class', 'vg-tree-amt').attr('x', 8).attr('y', 34).text((d) => `${money(d.value)} · ${share(d.value, sum)}`);
+    hover(g, f, (d) => [d.data.label, d.data.cat, `Spent: ${cents(d.value)} (${share(d.value, sum)} of all spending)`, plural(d.data.count, 'payment', 'payments')]);
+  });
+  function f0(el) { return el.clientWidth < 520 ? 320 : 360; }
+
+  dash.draw('relay-chart-cats', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx(), c = catColors(t.out), sum = total(t.out);
+    if (!c.cats.length) return empty(el, 'Nothing was spent in this period.');
+    hBars(el, c.cats.slice(0, 9), {
+      label: 'key', key: 'amount', fmt: money, text: (r) => `${dollars(r.amount)} · ${share(r.amount, sum)}`, color: (r) => c.of(r.key),
+      tip: (r) => [r.key, `Spent: ${cents(r.amount)}`, plural(r.count, 'payment', 'payments'), `${share(r.amount, sum)} of all spending`],
+    });
+  });
+  dash.draw('relay-chart-merchants', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx(), c = catColors(t.out);
+    const rows = tally(t.out, (r) => r.name.toLowerCase(), (r) => r.name).slice(0, 9);
+    if (!rows.length) return empty(el, 'Nothing was spent in this period.');
+    hBars(el, rows, {
+      label: 'label', key: 'amount', fmt: dollars, color: (r) => c.of(r.row.category),
+      tip: (r) => [r.label, r.row.category, `Spent: ${cents(r.amount)}`, `${plural(r.count, 'payment', 'payments')} · ${cents(r.amount / r.count)} each`],
+    });
+  });
+  dash.draw('relay-chart-cards', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx(), sum = total(t.out);
+    const rows = tally(t.out, (r) => r.card || 'No card · ' + r.account, (r) => r.card || r.account + ' (no card)');
+    if (!rows.length) return empty(el, 'Nothing was spent in this period.');
+    hBars(el, rows.slice(0, 9), {
+      label: 'label', key: 'amount', fmt: money, text: (r) => `${dollars(r.amount)} · ${share(r.amount, sum)}`, color: () => dash.colors[0],
+      tip: (r) => [r.label, ...(r.row.holder && r.row.card ? [`Cardholder: ${r.row.holder}`] : []), `Paid from ${r.row.account}`, `Spent: ${cents(r.amount)}`, plural(r.count, 'payment', 'payments')],
+    });
+  });
+  dash.draw('relay-chart-weekdays', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx();
+    if (!t.out.length) return empty(el, 'Nothing was spent in this period.');
+    const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const rows = names.map((n) => ({ label: n, amount: 0, count: 0 }));
+    for (const r of t.out) { const e = rows[(parseMonth(r.day).getUTCDay() + 6) % 7]; e.amount += r.amount; e.count += 1; }
+    const peak = d3.max(rows, (r) => r.amount);
+    hBars(el, rows, {
+      label: 'label', key: 'amount', fmt: money, color: (r) => (r.amount === peak ? dash.colors[2] : MUTED),
+      tip: (r) => [r.label, `Spent: ${cents(r.amount)}`, plural(r.count, 'payment', 'payments')],
+    });
+  });
+
+  // ----- Money flow -----
+  function relayMoves() { const g = relayRange(); return relayRows('relay_moves').map((r) => ({ ...r, amount: +r.amount })).filter((r) => inRange(r, g.from, g.to)); }
+  const HUB = 'Business Checking';
+
+  dash.draw('relay-split-note', (el) => {
+    if (!relayReady()) { el.textContent = ''; return; }
+    const sum = total(relayMoves().filter((m) => m.from === HUB));
+    el.textContent = sum ? `${cents(sum)} moved out of ${HUB}` : '';
+  });
+  dash.draw('relay-split', (box) => {
+    if (!relayGuard(box)) return;
+    const rows = tally(relayMoves().filter((m) => m.from === HUB), (m) => m.to);
+    if (!rows.length) return empty(box, `Nothing was moved out of ${HUB} in this period.`);
+    const sum = total(rows), col = (i) => (i < dash.colors.length ? dash.colors[i] : MUTED);
+    const bar = mk('div', 'vg-split'); bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', rows.map((r) => `${r.key} ${share(r.amount, sum)}`).join(', '));
+    const list = mk('ul', 'vg-split-list');
+    rows.forEach((r, i) => {
+      const seg = mk('span'); seg.style.flex = `${r.amount} 0 0`; seg.style.background = col(i); seg.title = `${r.key}: ${cents(r.amount)} (${share(r.amount, sum)})`; bar.append(seg);
+      const li = mk('li'), sw = mk('i'); sw.style.background = col(i);
+      li.append(sw, mk('b', null, d3.format('.1~f')((r.amount / sum) * 100) + '%'), mk('small', null, `${r.key} · ${cents(r.amount)}`));
+      list.append(li);
+    });
+    box.replaceChildren(bar, list);
+  });
+
+  // what each account received, spent and passed on in the period
+  function relayBuckets() {
+    const t = relayTx(), moves = relayMoves(), m = new Map();
+    const of = (n) => m.get(n) || m.set(n, { name: n, inn: 0, spent: 0, moved: 0 }).get(n);
+    for (const a of relayRows('relay_accounts')) of(a.name).balance = +a.balance;
+    for (const r of t.inn) of(r.account).inn += r.amount;
+    for (const r of t.out) of(r.account).spent += r.amount;
+    for (const v of moves) { of(v.from).moved += v.amount; of(v.to).inn += v.amount; }
+    return [...m.values()].filter((b) => b.inn || b.spent || b.moved || b.balance).sort((a, b) => b.inn - a.inn || (b.balance || 0) - (a.balance || 0));
+  }
+  dash.draw('relay-bucket-rows', (tbody) => {
+    const note = (text) => { const tr = mk('tr'), td = mk('td', 'vg-hook-empty', text); td.colSpan = 5; tr.append(td); return tr; };
+    if (!relayReady()) { tbody.replaceChildren(note(relayWait())); return; }
+    const rows = relayBuckets();
+    if (!rows.length) { tbody.replaceChildren(note('No account activity in this period.')); return; }
+    tbody.replaceChildren(...rows.map((b) => {
+      const tr = mk('tr');
+      const used = b.inn ? Math.min(1, (b.spent + b.moved) / b.inn) : 0;
+      const last = mk('td', null, b.balance == null ? 'Closed' : cents(b.balance));
+      if (b.inn) { const bar = mk('span', 'vg-meter'), fill = mk('span'); fill.style.width = Math.round(used * 100) + '%'; fill.style.background = 'var(--s2)'; bar.title = `${Math.round(used * 100)}% of what came in has gone out again`; bar.append(fill); last.append(bar); }
+      tr.append(mk('td', null, b.name), mk('td', null, b.inn ? cents(b.inn) : '—'), mk('td', null, b.spent ? cents(b.spent) : '—'), mk('td', null, b.moved ? cents(b.moved) : '—'), last);
+      return tr;
+    }));
+  });
+
+  // Flow diagram: outside money on the left, the accounts it passes through, and where it ended up on the right.
+  dash.draw('relay-sankey', (el) => {
+    if (!relayGuard(el)) return;
+    const t = relayTx(), moves = relayMoves();
+    const raw = new Map();
+    const add = (s, tt, v) => { const k = s + '>' + tt; raw.set(k, (raw.get(k) || 0) + v); };
+    for (const r of t.inn) add('s:' + r.name, 'a:' + r.account, r.amount);
+    for (const r of t.out) add('a:' + r.account, 'o:' + r.category, r.amount);
+    for (const v of moves) add('a:' + v.from, 'a:' + v.to, v.amount);
+    // two accounts that sent money both ways show only the difference
+    for (const [k, v] of [...raw]) {
+      const [s, tt] = k.split('>'), back = tt + '>' + s;
+      if (s < tt && raw.has(back)) { const d = v - raw.get(back); raw.delete(k); raw.delete(back); if (d > 0) raw.set(k, d); else if (d < 0) raw.set(back, -d); }
+    }
+    const pairs = () => [...raw].map(([k, v]) => { const [s, tt] = k.split('>'); return { s, t: tt, v }; }).filter((l) => l.v >= 1);
+    if (!pairs().length) return empty(el, 'No money moved in this period.');
+    const flow = (id, side) => d3.sum(links.filter((l) => l[side] === id), (l) => l.v);
+    const accounts = () => [...new Set(links.flatMap((l) => [l.s, l.t]).filter((n) => n[0] === 'a'))];
+    let links = pairs();
+    // an account that took nothing in and only passed an earlier balance to another account is not worth a stop of its own
+    for (const id of accounts()) {
+      const outs = links.filter((l) => l.s === id);
+      if (flow(id, 't') === 0 && outs.length && outs.every((l) => l.t[0] === 'a')) for (const l of outs) { raw.delete(l.s + '>' + l.t); add('b:' + BEFORE, l.t, l.v); }
+    }
+    links = pairs();
+    // every account balances: what it still holds goes right, what it already had comes from the left
+    for (const id of accounts()) {
+      const d = flow(id, 't') - flow(id, 's');
+      if (d >= 1) add(id, 'o:' + STILL, d); else if (d <= -1) add('b:' + BEFORE, id, -d);
+    }
+    links = pairs();
+    const ids = [...new Set(links.flatMap((l) => [l.s, l.t]))];
+    const node = new Map(ids.map((id) => [id, { id, kind: id[0], label: id.slice(2), col: 0 }]));
+    // columns: an account sits one step right of whichever account feeds it
+    const acct = ids.filter((i) => i[0] === 'a');
+    for (let pass = 0; pass < acct.length; pass++) for (const l of links) if (l.s[0] === 'a' && l.t[0] === 'a') node.get(l.t).col = Math.max(node.get(l.t).col, node.get(l.s).col + 1);
+    for (const id of acct) node.get(id).col += 1;
+    const lastCol = d3.max(acct, (i) => node.get(i).col) + 1;
+    for (const n of node.values()) {
+      if (n.kind === 'o') n.col = lastCol;
+      else if (n.kind !== 'a') n.col = d3.min(links.filter((l) => l.s === n.id), (l) => node.get(l.t).col) - 1;
+      n.value = Math.max(flow(n.id, 's'), flow(n.id, 't'));
+    }
+    const cols = d3.range(lastCol + 1).map((c) => [...node.values()].filter((n) => n.col === c));
+    const pad = 16, nodeW = 12;
+    const H = Math.max(380, d3.max(cols, (c) => c.length) * 40);
+    const f = frame(el, H);
+    const labelW = 205;
+    const k = d3.min(cols.filter((c) => c.length), (c) => (H - 8 - pad * (c.length - 1)) / d3.sum(c, (n) => n.value));
+    const x = d3.scalePoint().domain(d3.range(lastCol + 1)).range([2, f.w - nodeW - labelW]);
+    const place = (c) => { let y0 = (H - (d3.sum(c, (n) => n.value) * k + pad * (c.length - 1))) / 2; for (const n of c) { n.y = y0; n.h = Math.max(2, n.value * k); y0 += n.h + pad; } };
+    cols.forEach((c) => { c.sort((a, b) => b.value - a.value); place(c); });
+    // untangle: order each column by where its neighbours sit, a few sweeps each way
+    const mid = (n) => n.y + n.h / 2;
+    const pull = (n, side, other) => { const ls = links.filter((l) => l[side] === n.id); return ls.length ? d3.sum(ls, (l) => mid(node.get(l[other])) * l.v) / d3.sum(ls, (l) => l.v) : mid(n); };
+    for (let sweep = 0; sweep < 4; sweep++) {
+      for (let c = 1; c < cols.length; c++) { cols[c].forEach((n) => { n.w = pull(n, 't', 's'); }); cols[c].sort((a, b) => a.w - b.w); place(cols[c]); }
+      for (let c = cols.length - 2; c >= 0; c--) { cols[c].forEach((n) => { n.w = pull(n, 's', 't'); }); cols[c].sort((a, b) => a.w - b.w); place(cols[c]); }
+    }
+    const stillNode = node.get('o:' + STILL);
+    if (stillNode) { const c = cols[lastCol]; c.splice(c.indexOf(stillNode), 1); c.push(stillNode); place(c); } // what is left always sits at the bottom
+    // stack the bands on each side of a node in the order of where they go
+    for (const n of node.values()) {
+      let a = n.y; links.filter((l) => l.s === n.id).sort((p, q) => mid(node.get(p.t)) - mid(node.get(q.t))).forEach((l) => { l.y0 = a + (l.v * k) / 2; a += l.v * k; });
+      let b = n.y; links.filter((l) => l.t === n.id).sort((p, q) => mid(node.get(p.s)) - mid(node.get(q.s))).forEach((l) => { l.y1 = b + (l.v * k) / 2; b += l.v * k; });
+    }
+    const colorOf = (n) => (n.kind === 'a' ? dash.colors[0] : n.kind === 'o' ? (n.label === STILL ? 'var(--color-ok)' : dash.colors[2]) : n.kind === 'b' ? MUTED : dash.colors[1]);
+    const band = f.svg.append('g').attr('fill', 'none').selectAll('path').data(links.sort((a, b) => b.v - a.v)).join('path')
+      .attr('d', (l) => { const x0 = x(node.get(l.s).col) + nodeW, x1 = x(node.get(l.t).col), xm = (x0 + x1) / 2; return `M${x0},${l.y0}C${xm},${l.y0} ${xm},${l.y1} ${x1},${l.y1}`; })
+      .style('stroke', (l) => colorOf(node.get(l.t).kind === 'o' ? node.get(l.t) : node.get(l.s))).style('stroke-width', (l) => Math.max(1, l.v * k)).style('stroke-opacity', 0.28);
+    band.on('pointerenter pointermove', function (e, l) { d3.select(this).style('stroke-opacity', 0.55); f.show(e, [`${node.get(l.s).label} → ${node.get(l.t).label}`, cents(l.v)]); })
+      .on('pointerleave', function () { d3.select(this).style('stroke-opacity', 0.28); f.hide(); });
+    const g = f.svg.append('g').selectAll('g').data([...node.values()]).join('g').attr('transform', (n) => `translate(${x(n.col)},${n.y})`);
+    g.append('rect').attr('width', nodeW).attr('height', (n) => n.h).attr('rx', 2).style('fill', colorOf);
+    const text = g.append('text').attr('class', 'vg-flow-node').attr('x', nodeW + 6).attr('y', (n) => n.h / 2).attr('dy', '0.32em');
+    text.append('tspan').text((n) => n.label);
+    text.append('tspan').attr('class', 'vg-flow-amt').attr('dx', 6).text((n) => money(n.value));
+    // shorten any name that would run into the next column
+    const gap = x.step() - nodeW - 10;
+    text.each(function (n) {
+      const name = d3.select(this).select('tspan'), room = n.col === lastCol ? labelW - 8 : gap;
+      let s = n.label;
+      while (s.length > 4 && this.getComputedTextLength() > room) { s = s.slice(0, -1); name.text(s.trimEnd() + '…'); }
+    });
+    hover(g, f, (n) => [n.label, n.kind === 'a' ? `Passed through: ${cents(n.value)}` : n.kind === 'o' ? (n.label === STILL ? `Not spent: ${cents(n.value)}` : `Spent: ${cents(n.value)}`) : n.kind === 'b' ? `Spent from an earlier balance: ${cents(n.value)}` : `Sent in: ${cents(n.value)}`]);
+  });
+
+  // ----- Transactions -----
+  const TX_SHOWN = 150;
+  dash.draw('relay-tx-rows', (tbody) => {
+    const note = (text) => { const tr = mk('tr'), td = mk('td', 'vg-hook-empty', text); td.colSpan = 4; tr.append(td); return tr; };
+    if (!relayReady()) { tbody.replaceChildren(note(relayWait())); return; }
+    const rows = relayTx().now;
+    if (!rows.length) { tbody.replaceChildren(note('Nothing came in or went out in this period.')); return; }
+    tbody.replaceChildren(...rows.slice(0, TX_SHOWN).map((r) => {
+      const tr = mk('tr');
+      const who = mk('td', null, r.name);
+      if (r.pending) who.append(mk('span', 'vg-chip vg-chip-warn', 'Pending'));
+      who.append(mk('span', 'vg-hook-sub', r.dir === 'in' ? 'Deposit' : r.category === OTHER_CAT ? sentence(r.type) + ' payment' : r.category));
+      const where = mk('td', null, r.account);
+      if (r.card) where.append(mk('span', 'vg-hook-sub', r.card + (r.holder ? ' · ' + r.holder : '')));
+      const amt = mk('td', r.dir === 'in' ? 'vg-pos' : null, (r.dir === 'in' ? '+' : '−') + cents(r.amount));
+      tr.append(mk('td', null, stamp(new Date(r.at))), who, where, amt);
+      return tr;
+    }));
+  });
+  dash.draw('relay-tx-summary', (el) => {
+    if (!relayReady()) { el.textContent = ''; return; }
+    const n = relayTx().now.length;
+    el.textContent = n > TX_SHOWN ? `Showing the latest ${TX_SHOWN} of ${int(n)}` : n ? plural(n, 'transaction', 'transactions') : '';
+  });
+
+  // the period buttons on every Relay page move together
+  const RELAY_DRAWS = ['relay-meta', 'relay-status', 'relay-tiles-cash', 'relay-chart-inout', 'relay-chart-accounts', 'relay-accounts-note', 'relay-chart-sources',
+    'relay-tiles-spend', 'relay-burn-note', 'relay-chart-burn', 'relay-cat-legend', 'relay-chart-treemap', 'relay-chart-cats', 'relay-chart-merchants', 'relay-chart-cards', 'relay-chart-weekdays',
+    'relay-split-note', 'relay-split', 'relay-sankey', 'relay-bucket-rows', 'relay-tx-rows', 'relay-tx-summary'];
+  document.querySelectorAll('[data-relay-period]').forEach((b) => {
+    b.addEventListener('click', () => {
+      relayPeriod = b.dataset.relayPeriod;
+      document.querySelectorAll('[data-relay-period]').forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.relayPeriod === relayPeriod)));
+      RELAY_DRAWS.forEach((name) => dash.draw(name));
+    });
   });
 
   // ---------- sidebar navigation: one page shows at a time ----------

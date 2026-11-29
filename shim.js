@@ -2,6 +2,7 @@
 // The access code is checked by the server on every request; this file never decides who gets in.
 (() => {
   const API = 'https://nwslmzkmpunwvgfqffqs.supabase.co/functions/v1/growth-data';
+  const RELAY_API = 'https://nwslmzkmpunwvgfqffqs.supabase.co/functions/v1/relay-data';
   const KEY = 'vivid-growth-code';
   const REFRESH_MS = 5 * 60 * 1000;
 
@@ -9,6 +10,8 @@
   const calcs = {}, draws = {}, ons = [];
   let memo = {};
   let codeInMemory = null;
+  let relayRaw = null; // the Relay Banking numbers, kept between refreshes so those pages do not blank out
+  window.VG_RELAY = 'loading';
 
   window.dash = {
     colors: ['var(--s0)', 'var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'],
@@ -97,7 +100,7 @@
       else { state.status = 'error'; render(); }
       return;
     }
-    state.raw = await res.json();
+    state.raw = Object.assign(await res.json(), relayRaw || {});
     window.VG_GOALS = state.raw.goals || {};
     window.VG_TODAY = state.raw.today || null;
     window.VG_SINCE = state.raw.tracking_since || null;
@@ -105,6 +108,20 @@
     state.status = 'ok';
     keepCode(code);
     showApp();
+    render();
+    loadRelay(code);
+  }
+
+  // The bank numbers come from their own endpoint, after the code has been accepted, so a slow or failed bank load never holds up the rest.
+  async function loadRelay(code) {
+    let body = null;
+    try {
+      const res = await fetch(RELAY_API, { method: 'POST', headers: { 'x-access-code': code } });
+      if (res.ok) body = await res.json();
+    } catch (e) { /* handled below */ }
+    if (savedCode() !== code) return; // signed out while it was loading
+    if (body) { relayRaw = body; Object.assign(state.raw, body); window.VG_RELAY = 'ok'; }
+    else if (!relayRaw) window.VG_RELAY = 'error';
     render();
   }
 
@@ -116,7 +133,7 @@
       $('login-button').disabled = true;
       load(code, true);
     });
-    $('signout').addEventListener('click', () => { forgetCode(); state.status = 'loading'; state.raw = {}; showLogin(''); });
+    $('signout').addEventListener('click', () => { forgetCode(); state.status = 'loading'; state.raw = {}; relayRaw = null; window.VG_RELAY = 'loading'; showLogin(''); });
     $('refresh').addEventListener('click', () => { const c = savedCode(); if (c) load(c, false); });
 
     let t;

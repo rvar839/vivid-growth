@@ -4,7 +4,7 @@ The team dashboard served at growth.vividcentre.com.
 
 - `index.html` – the page: access-code screen, sidebar and all sections
 - `app.js` – calculations and charts
-- `shim.js` – loads the numbers from the Supabase data endpoint using the access code
+- `shim.js` – loads the numbers from the Supabase data endpoints using the access code
 - `d3.min.js` – charting library (bundled, no outside requests)
 - `CNAME` – tells GitHub Pages which domain to serve
 
@@ -14,5 +14,12 @@ The endpoint returns totals, plus a list of the 50 most recent Mangomint events 
 (event, client name, service or item, provider, amount) and the new client list for the New Clients page.
 Client names appear only on those two pages;
 emails, phone numbers and other contact details never reach the browser.
+
+The Relay Banking pages (Banking, Spending, Money flow, Transactions) read from a second endpoint, `relay-data`,
+which uses the same access code. It returns the open accounts and their balances, every payment into or out of the
+bank (merchant, category, amount, account, card nickname and cardholder name), and the transfers between the
+clinic's own accounts added up per day. Account and card numbers are never sent, only the last four digits of accounts.
+The bank data is copied from Relay into the Supabase tables `relay_accounts`, `relay_cards` and `relay_transactions`;
+the pages show when the last copy was made.
 
 To change the goals (150 members, 40% conversion), edit the constants at the top of `app.js`.
