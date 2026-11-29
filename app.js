@@ -1507,13 +1507,14 @@
     });
     return { rows, hasExtras: ex.status === 'ok' };
   }
+  // bad(v): the number misses its benchmark and is shown in red. Visits, new clients and revenue have no per-provider benchmark.
   const PS_COLS = [
     { label: 'Total visits', val: (r) => r.visits, fmt: int },
     { label: 'New clients', val: (r) => r.new_clients, fmt: int },
     { label: 'Revenue', val: (r) => r.revenue, fmt: money },
-    { label: 'Rebook rate', val: (r) => (r.visits ? (r.rebooked / r.visits) * 100 : null), fmt: pctFmt, scale: 100, sub: (r) => (r.visits ? `${int(r.rebooked)} of ${int(r.visits)} visits` : '') },
-    { label: 'M/P sales', val: (r) => r.mem + r.pack, fmt: int, extra: true, sub: (r) => `${int(r.mem)} memberships · ${int(r.pack)} packages` },
-    { label: 'Visits with product sales', val: (r) => (r.sales ? (r.withP / r.sales) * 100 : null), fmt: pctFmt, scale: 100, extra: true, sub: (r) => (r.sales ? `${int(r.withP)} of ${int(r.sales)} sales` : '') },
+    { label: 'Rebook rate', val: (r) => (r.visits ? (r.rebooked / r.visits) * 100 : null), fmt: pctFmt, bad: (v) => v < benchFor('rebook') },
+    { label: 'M/P sales', val: (r) => r.mem + r.pack, fmt: int, extra: true, bad: (v) => v === 0 },
+    { label: 'Visits with product sales', val: (r) => (r.sales ? (r.withP / r.sales) * 100 : null), fmt: pctFmt, extra: true, bad: (v) => v < benchFor('product_attach') },
   ];
   dash.draw('provider-scorecard', (el) => {
     const d = providerScore();
@@ -1524,30 +1525,23 @@
     const table = mk('table', 'vg-ps'), thead = mk('thead'), hr = mk('tr'), tbody = mk('tbody'), tfoot = mk('tfoot');
     hr.append(mk('th', null, 'Provider'), ...PS_COLS.map((c) => mk('th', null, c.label)));
     thead.append(hr);
-    const cellFor = (c, r, max) => {
-      const v = c.extra && !d.hasExtras ? null : c.val(r);
-      const td = mk('td'); td.dataset.label = c.label;
-      td.append(mk('span', 'vg-ps-v', v == null ? '—' : c.fmt(v)));
-      if (max !== undefined) { // provider rows carry the comparison bar; the clinic row does not
-        const bar = mk('span', 'vg-ps-bar'), fill = mk('span');
-        const top = c.scale || max;
-        fill.style.width = (v && top ? Math.max(3, Math.round((v / top) * 100)) : 0) + '%';
-        bar.append(fill); td.append(bar);
-        if (v != null && v > 0 && v === max && d.rows.length > 1) td.classList.add('vg-ps-top');
-      }
-      const sub = v == null || !c.sub ? '' : c.sub(r);
-      td.append(mk('span', 'vg-ps-sub', sub));
-      return td;
+    const line = (r) => {
+      const tr = mk('tr');
+      tr.append(mk('th', null, r.provider), ...PS_COLS.map((c) => {
+        const v = c.extra && !d.hasExtras ? null : c.val(r);
+        const td = mk('td', v != null && c.bad && c.bad(v) ? 'vg-ps-bad' : null, v == null ? '—' : c.fmt(v));
+        td.dataset.label = c.label;
+        return td;
+      }));
+      return tr;
     };
-    const maxes = PS_COLS.map((c) => d3.max(d.rows, (r) => c.val(r)) || 0);
-    for (const r of d.rows) { const tr = mk('tr'); tr.append(mk('th', null, r.provider), ...PS_COLS.map((c, i) => cellFor(c, r, maxes[i]))); tbody.append(tr); }
-    const fr = mk('tr'); fr.append(mk('th', null, 'Clinic'), ...PS_COLS.map((c) => cellFor(c, clinic))); tfoot.append(fr);
+    tbody.append(...d.rows.map(line));
+    tfoot.append(line(clinic));
     table.append(thead, tbody, tfoot);
     el.replaceChildren(table);
   });
-  dash.draw('provider-score-note', (el) => {
-    const d = providerScore();
-    el.textContent = d && d.rows.length ? plural(d.rows.length, 'provider', 'providers') + ' · same order as the chart above' : '';
+  dash.draw('provider-score-key', (el) => {
+    el.textContent = `Red means below the benchmark: rebook rate under ${pctFmt(benchFor('rebook'))}, no membership or package sales, or fewer than ${pctFmt(benchFor('product_attach'))} of visits with a product sold.`;
   });
 
   // ---------- sidebar navigation: one page shows at a time ----------

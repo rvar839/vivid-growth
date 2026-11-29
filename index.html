@@ -381,23 +381,18 @@
   .vg-ps th:last-child, .vg-ps td:last-child { padding-right: 0; }
   .vg-ps tbody th { font-weight: var(--cds-font-weight-medium); vertical-align: middle; }
   .vg-ps td { width: 14%; }
-  .vg-ps-v { display: block; font-family: var(--font-anthropic-serif); font-size: 1.35rem; line-height: 1.2; }
-  .vg-ps-sub { display: block; color: var(--color-fg-muted); font-size: 11.5px; min-height: 1.2em; }
-  .vg-ps-bar { display: block; height: 4px; border-radius: 2px; background: var(--color-border-line); margin-top: 5px; overflow: hidden; }
-  .vg-ps-bar span { display: block; height: 100%; border-radius: 2px; background: var(--cds-chart-reference); }
-  .vg-ps td.vg-ps-top .vg-ps-v { color: var(--s0); }
-  .vg-ps td.vg-ps-top .vg-ps-bar span { background: var(--s0); }
-  .vg-ps tfoot th, .vg-ps tfoot td { border-bottom: 0; border-top: 2px solid var(--color-border-line); background: var(--color-bg); }
-  .vg-ps tfoot th { font-weight: var(--cds-font-weight-medium); padding-left: var(--cds-pad-md); vertical-align: middle; }
-  .vg-ps tfoot td:last-child { padding-right: var(--cds-pad-md); }
-  .vg-ps tfoot .vg-ps-v { font-size: 1.15rem; }
+  .vg-ps td { font-size: var(--cds-font-size-heading); }
+  .vg-ps td.vg-ps-bad { color: var(--color-bad); font-weight: var(--cds-font-weight-medium); }
+  .vg-ps tfoot th, .vg-ps tfoot td { border-bottom: 0; border-top: 2px solid var(--color-border-line); }
+  .vg-ps tfoot th { font-weight: var(--cds-font-weight-medium); vertical-align: middle; }
+  .vg-ps tfoot td { font-weight: var(--cds-font-weight-medium); }
   @container (max-width: 700px) {
     .vg-ps thead { display: none; }
     .vg-ps, .vg-ps tbody, .vg-ps tfoot { display: block; }
     .vg-ps tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--color-border-line); }
     .vg-ps tbody th, .vg-ps tfoot th { grid-column: 1 / -1; padding: 0; border: 0; font-size: var(--cds-font-size-heading); background: none; }
     .vg-ps td, .vg-ps tfoot td { width: auto; padding: 0; border: 0; text-align: left; white-space: normal; background: none; }
-    .vg-ps td::before { content: attr(data-label); display: block; color: var(--color-fg-muted); font-size: 11.5px; }
+    .vg-ps td::before { content: attr(data-label); display: block; color: var(--color-fg-muted); font-size: 11.5px; font-weight: 400; }
     .vg-ps tfoot tr { border-bottom: 0; border-top: 2px solid var(--color-border-line); }
   }
 </style>
@@ -580,9 +575,9 @@
       <div class="vg-chart vg-chart-short" id="chart-rebook" data-draw="chart-rebook" data-source="provider_stats levers" data-label="Rebook rate for each provider over the last 90 days, against the clinic rate">—</div>
     </div>
     <div class="vg-card" id="card-provider-table">
-      <div class="vg-row"><h3 class="vg-h3">Provider scorecard, last 90 days</h3><p class="vg-meta" data-draw="provider-score-note"></p></div>
+      <div class="vg-row"><h3 class="vg-h3">Provider scorecard, last 90 days</h3></div>
       <div class="vg-scroll" data-draw="provider-scorecard" data-source="provider_stats">—</div>
-      <p class="vg-note vg-wk-note">The bar under each number compares providers with each other; the leader in each column is highlighted. M/P sales is memberships started plus packages sold, by any client.</p>
+      <p class="vg-note vg-wk-note" data-draw="provider-score-key"></p>
     </div>
   </section>
 
