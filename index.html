@@ -548,31 +548,15 @@
       <h2 class="vg-title">Team</h2>
       <p class="vg-meta">Provider by provider</p>
     </header>
-    <div class="vg-cards">
-      <div class="vg-card" id="team-clinic">
-        <p class="vg-k">Clinic rebook rate</p>
-        <p class="vg-big"><span data-draw="fig" data-source="levers" data-field="clinic_pct" data-where="lever=rebook" data-fmt="pct">—</span></p>
-      </div>
-      <div class="vg-card" id="team-top">
-        <p class="vg-k">Top rebooker</p>
-        <p class="vg-big"><span data-draw="fig" data-source="levers" data-field="top_pct" data-where="lever=rebook" data-fmt="pct">—</span></p>
-        <p class="vg-note"><span data-draw="fig" data-source="levers" data-field="top_provider" data-where="lever=rebook" data-fmt="text">—</span></p>
-      </div>
-      <div class="vg-card" id="team-cancel">
-        <p class="vg-k">Cancellations</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="cancel_pct" data-row="0" data-fmt="pct">—</span></p>
-        <p class="vg-note">Of appointments this month</p>
-      </div>
+    <div class="vg-card" id="card-rebook-providers">
+      <h3 class="vg-h3">Rebook rate by provider, last 90 days</h3>
+      <div class="vg-chart vg-chart-short" id="chart-rebook" data-draw="chart-rebook" data-source="provider_stats levers" data-label="Rebook rate for each provider over the last 90 days, against the clinic rate">—</div>
     </div>
     <div class="vg-block" id="provider-weeks">
       <h3 class="vg-h3">Each provider: where they stand and what to talk about</h3>
       <div class="vg-prov-list" data-draw="provider-weeks" data-source="provider_weekly"></div>
     </div>
     <h3 class="vg-h3">All providers, last 90 days</h3>
-    <div class="vg-card" id="card-rebook-providers">
-      <h3 class="vg-h3">Rebook rate by provider</h3>
-      <div class="vg-chart vg-chart-short" id="chart-rebook" data-draw="chart-rebook" data-source="provider_stats levers" data-label="Rebook rate for each provider over the last 90 days, against the clinic rate">—</div>
-    </div>
     <div class="vg-card" id="card-provider-table">
       <h3 class="vg-h3">Provider scorecard</h3>
       <div class="vg-scroll">
