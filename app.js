@@ -18,6 +18,7 @@
     ['revenue_giftcards', 'Gift cards'],
   ];
   const MUTED = 'var(--cds-chart-muted)';
+  const NEW_PATIENTS_AXIS = 30; // the most new patients expected in a month; the chart's scale runs to here, and grows by itself if a month beats it
   const MIN_VISITS_TO_RANK = 30; // below this many tracked visits, lever values are noise and are not shown
 
   // ---------- calculations (readers can open each one in Sources) ----------
@@ -604,10 +605,10 @@
       .attr('x', (d) => x(d) + (x.bandwidth ? x.bandwidth() / 2 : 0)).text((d) => mon(parseMonth(d)));
   }
 
-  function stackedBars(el, rows, series, fmtAxis, fmtVal) {
+  function stackedBars(el, rows, series, fmtAxis, fmtVal, axisTop = 0) { // axisTop: the scale reaches at least this far, and further if a bar is taller
     const f = frame(el, 260);
     const total = (r) => d3.sum(series, (s) => +r[s.key]);
-    const y = d3.scaleLinear().domain([0, d3.max(rows, total) || 1]).nice(4);
+    const y = d3.scaleLinear().domain([0, Math.max(d3.max(rows, total) || 1, axisTop)]).nice(4);
     const ml = widest(f.svg, y.ticks(4).map(fmtAxis)) + 12, top = 18, base = f.h - 26;
     y.range([base, top]);
     const months = rows.map((r) => r.month);
@@ -688,7 +689,7 @@
       { key: 'new_to_membership', label: 'Joined a membership', color: dash.colors[0] },
       { key: 'new_to_package', label: 'Bought a package', color: dash.colors[1] },
       { key: 'not_yet', label: 'Neither yet', color: MUTED },
-    ], int, int);
+    ], int, int, NEW_PATIENTS_AXIS);
   });
   dash.draw('chart-conv', (el) => {
     const d = rowsOf(el, ['trend']); if (!d) return;
