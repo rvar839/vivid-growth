@@ -364,7 +364,7 @@
     { key: 'cancel_rate', label: 'Cancellations and no-shows', how: 'max', bench: 10, fmt: pctFmt, val: (w) => pctOf(w.appts_cancelled, +w.visits + +w.appts_cancelled) },
     { key: 'new_rebook', label: 'New-client rebook rate', how: 'min', bench: 50, fmt: pctFmt, val: (w) => pctOf(w.new_clients_rebooked, w.new_clients) },
     { key: 'member_cancels', label: 'Member cancellations', how: 'max', bench: 1, fmt: int, val: (w) => +w.membership_cancels },
-    { key: 'growth', label: 'Revenue growth, week over week', how: 'min', bench: 10, basic: true, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + int(Math.abs(v)) + '%', val: (w, prev) => (weekDone(w) && prev && +prev.revenue > 0 ? (+w.revenue / +prev.revenue - 1) * 100 : null) }, // only for finished weeks: a part-week against a full week would mislead
+    { key: 'growth', label: 'WoW Revenue Growth (%)', how: 'above', bench: 3, basic: true, benchFmt: (v) => v + '%', fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) < 10 ? Math.abs(v).toFixed(1) : int(Math.abs(v))) + '%', val: (w, prev) => (weekDone(w) && prev && +prev.revenue > 0 ? (+w.revenue / +prev.revenue - 1) * 100 : null) }, // only for finished weeks: a part-week against a full week would mislead
     { key: 'lowest_rebook', label: 'Lowest provider rebook rate', how: 'min', bench: 50, fmt: pctFmt, val: (w) => (w.lowest_provider_rebook == null ? null : +w.lowest_provider_rebook * 100) },
     { key: 'rev_per_provider', label: 'Revenue per provider', how: 'min', bench: null, fmt: money, val: (w) => (+w.providers_active ? +w.revenue_visits / +w.providers_active : null) },
     { key: 'product_attach', label: 'Visits with a product sold', how: 'min', bench: 10, fmt: pctFmt, val: (w) => pctOf(w.service_sales_with_product, w.service_sales) },
@@ -375,9 +375,10 @@
   ];
   // new-client conversion is no longer a weekly KPI row, but the New Clients page and the provider tables still use it
   const CONV_KPI = { key: 'conversion', label: 'New client membership/package sales %', how: 'above', bench: 40, basic: true, fmt: pctFmt, val: (w) => pctOf(w.joined, w.new_clients) ?? 0 }; // no new clients counts as 0%, as on the team's sheet
-  const REPORT_KEYS = ['new_clients', 'onboarded', 'rebook', 'revenue']; // the rows on the Scorecard, in the team's order
+  const REPORT_KEYS = ['new_clients', 'onboarded', 'rebook', 'revenue', 'growth']; // the rows on the Scorecard, in the team's order
   const kpiBench = (k) => { const b = ((window.VG_GOALS || {}).weekly || {})[k.key]; return b != null ? +b : k.bench; }; // a saved benchmark wins over the default
-  const kpiText = (k, b) => (b == null ? '—' : k.how === 'above' ? 'Above ' + k.fmt(b) : k.fmt(b) + (k.how === 'max' ? ' or less' : ' or more'));
+  const benchFmt = (k, b) => (k.benchFmt || k.fmt)(b); // a benchmark is printed without the +/− sign a change carries
+  const kpiText = (k, b) => (b == null ? '—' : k.how === 'above' ? 'Above ' + benchFmt(k, b) : benchFmt(k, b) + (k.how === 'max' ? ' or less' : ' or more'));
   const kpiHit = (k, v, b) => (k.how === 'above' ? v > b : k.how === 'max' ? v <= b : v >= b);
   // a week typed in from the old sheet only has revenue and new-client numbers; the rest is unknown, not zero
   const kpiVal = (k, w, prev) => { if (w.entered_by_hand && !k.basic) return null; const v = k.val(w, prev); return v == null || Number.isNaN(v) ? null : v; };
@@ -851,7 +852,7 @@
     online: { who: 'lead', text: 'Put the booking link in every text, email and profile.' },
   };
   const playOwner = (p) => (p.who === 'lead' ? (window.VG_GOALS || {}).owner || 'Operations lead' : p.who);
-  const goalWords = (k, b) => (k.how === 'above' ? 'more than ' + k.fmt(b) : k.fmt(b) + (k.how === 'max' ? ' or less' : ' or more'));
+  const goalWords = (k, b) => (k.how === 'above' ? 'more than ' + benchFmt(k, b) : benchFmt(k, b) + (k.how === 'max' ? ' or less' : ' or more'));
   const redFlags = () => {
     const { status, all, done } = latestWeek();
     const last = done[done.length - 1];
