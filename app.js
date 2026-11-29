@@ -367,7 +367,7 @@
     { key: 'growth', label: 'Revenue growth, week over week', how: 'min', bench: 10, basic: true, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + int(Math.abs(v)) + '%', val: (w, prev) => (weekDone(w) && prev && +prev.revenue > 0 ? (+w.revenue / +prev.revenue - 1) * 100 : null) }, // only for finished weeks: a part-week against a full week would mislead
     { key: 'lowest_rebook', label: 'Lowest provider rebook rate', how: 'min', bench: 50, fmt: pctFmt, val: (w) => (w.lowest_provider_rebook == null ? null : +w.lowest_provider_rebook * 100) },
     { key: 'rev_per_provider', label: 'Revenue per provider', how: 'min', bench: null, fmt: money, val: (w) => (+w.providers_active ? +w.revenue_visits / +w.providers_active : null) },
-    { key: 'product_attach', label: 'Visits with a product sold', how: 'min', bench: 20, fmt: pctFmt, val: (w) => pctOf(w.service_sales_with_product, w.service_sales) },
+    { key: 'product_attach', label: 'Visits with a product sold', how: 'min', bench: 10, fmt: pctFmt, val: (w) => pctOf(w.service_sales_with_product, w.service_sales) },
     { key: 'packages', label: 'Packages sold', how: 'min', bench: 2, fmt: int, val: (w) => +w.packages_sold },
     { key: 'discount_rate', label: 'Discounts as share of sales', how: 'max', bench: 8, fmt: pctFmt, val: (w) => pctOf(w.discounts, +w.revenue + +w.discounts) },
     { key: 'source_recorded', label: 'New clients with a source recorded', how: 'min', bench: 90, fmt: pctFmt, val: (w) => pctOf(w.new_clients_with_source, w.new_clients) },
@@ -1545,7 +1545,7 @@
     el.replaceChildren(table);
   });
   dash.draw('provider-score-key', (el) => {
-    el.textContent = `Red means below the benchmark: rebook rate under ${pctFmt(benchFor('rebook'))}, no membership or package sales, or fewer than ${pctFmt(benchFor('product_attach'))} of visits with a product sold.`;
+    el.textContent = `Red means below industry benchmarks: rebook rate under ${pctFmt(benchFor('rebook'))}, no membership or package sales, or fewer than ${pctFmt(benchFor('product_attach'))} of visits with a product sold.`;
   });
 
   // ---------- sidebar navigation: one page shows at a time ----------
