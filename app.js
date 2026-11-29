@@ -662,21 +662,33 @@
   }
 
   function hBars(el, rows, o) {
-    const rowH = 30, top = o.ref ? 20 : 4;
+    const rowH = 30, top = o.ref || o.goal ? 20 : 4;
     const f = frame(el, rows.length * rowH + top + 6);
     const ml = Math.min(f.w * 0.46, widest(f.svg, rows.map((r) => r[o.label])) + 10);
     const val = (r) => (o.text ? o.text(r) : o.fmt(+r[o.key]));
     const mr = widest(f.svg, rows.map(val), 'vg-label') + 10;
-    const x = d3.scaleLinear().domain([0, Math.max(d3.max(rows, (r) => +r[o.key]) || 1, o.ref || 0)]).range([ml, f.w - mr]);
+    const x = d3.scaleLinear().domain([0, Math.max(d3.max(rows, (r) => +r[o.key]) || 1, o.ref || 0, o.goal || 0)]).range([ml, f.w - mr]);
     const g = f.svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${top + i * rowH})`);
     g.append('text').attr('class', 'vg-tick').attr('x', ml - 8).attr('y', rowH / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((r) => r[o.label]);
     g.append('rect').attr('x', ml).attr('y', 5).attr('height', rowH - 10).attr('rx', 3)
       .attr('width', (r) => Math.max(1, x(+r[o.key]) - ml)).style('fill', (r) => o.color(r));
     g.append('text').attr('class', 'vg-label').attr('x', (r) => x(+r[o.key]) + 6).attr('y', rowH / 2).attr('dy', '0.32em').text(val);
-    if (o.ref) {
-      f.svg.append('line').attr('x1', x(o.ref)).attr('x2', x(o.ref)).attr('y1', top - 4).attr('y2', f.h - 4)
-        .style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '5 4').style('stroke-width', 1.5);
-      f.svg.append('text').attr('class', 'vg-tick').attr('x', x(o.ref)).attr('y', 10).attr('text-anchor', 'middle').text(`${o.refLabel} ${o.fmt(o.ref)}`);
+    // the goal is a soft solid line in the brand colour; the dashed line is the actual rate
+    const marks = [];
+    if (o.goal) marks.push({ v: o.goal, text: `${o.goalLabel || 'Goal'} ${o.fmt(o.goal)}`, soft: true });
+    if (o.ref) marks.push({ v: o.ref, text: `${o.refLabel} ${o.fmt(o.ref)}` });
+    for (const m of marks) {
+      const line = f.svg.append('line').attr('x1', x(m.v)).attr('x2', x(m.v)).attr('y1', top - 2).attr('y2', f.h - 4);
+      if (m.soft) line.style('stroke', dash.colors[0]).style('stroke-opacity', 0.35).style('stroke-width', 2);
+      else line.style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '5 4').style('stroke-width', 1.5);
+    }
+    // each label sits centred over its line, kept inside the chart, and the left one moves over if the two would touch
+    let limit = f.w;
+    for (const m of marks.sort((a, b) => b.v - a.v)) {
+      const tw = widest(f.svg, [m.text]);
+      const right = Math.min(x(m.v) + tw / 2, limit);
+      f.svg.append('text').attr('class', 'vg-tick').attr('x', right).attr('y', 10).attr('text-anchor', 'end').text(m.text);
+      limit = right - tw - 12;
     }
     hover(g.append('rect').attr('x', 0).attr('width', f.w).attr('height', rowH).style('fill', 'transparent'), f, o.tip);
   }
@@ -762,7 +774,7 @@
     const d = rowsOf(el, ['provider_stats', 'levers']); if (!d) return;
     const clinic = (d[1].find((r) => r.lever === 'rebook') || {}).clinic_pct;
     hBars(el, d[0], {
-      label: 'provider', key: 'rebook_pct', fmt: (v) => int(v) + '%', ref: clinic, refLabel: 'Clinic',
+      label: 'provider', key: 'rebook_pct', fmt: (v) => int(v) + '%', ref: clinic, refLabel: 'Clinic', goal: benchFor('rebook'), goalLabel: 'Clinic goal',
       color: (r) => (clinic && r.rebook_pct < clinic ? MUTED : dash.colors[0]),
       tip: (r) => [r.provider, `Rebook rate: ${r.rebook_pct}%`, `Visits: ${int(r.visits)}`, `Revenue: ${money(r.revenue)}`],
     });
