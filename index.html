@@ -460,63 +460,10 @@
       <h2 class="vg-title">New Clients</h2>
       <p class="vg-meta"><span data-draw="fig" data-source="kpis" data-field="month_label" data-row="0" data-fmt="text">—</span><span class="vg-since" hidden></span></p>
     </header>
-    <div class="vg-tiles vg-tiles-top" id="nc-tiles" data-draw="nc-tiles" data-source="weekly new_client_list">—</div>
-    <div class="vg-card" id="card-nc-list">
-      <div class="vg-row"><h3 class="vg-h3">Every new client, and whether they joined</h3><p class="vg-meta" data-draw="nc-list-summary"></p></div>
-      <div class="vg-scroll">
-        <table class="vg-table vg-people" id="nc-table" data-source="new_client_list" data-row-key="client_key">
-          <thead><tr>
-            <th data-field="client">Client</th>
-            <th data-field="first_date">First visit</th>
-            <th data-field="provider">Provider</th>
-            <th data-field="source">Source</th>
-            <th data-field="outcome">Membership or package</th>
-            <th data-field="next_visit">Next visit</th>
-            <th data-field="spend">Spent</th>
-          </tr></thead>
-          <tbody data-draw="nc-list"></tbody>
-        </table>
-      </div>
-      <p class="vg-note vg-wk-note">A new client counts as joined when they buy a membership or package within 30 days of their first visit. Newest first.</p>
-    </div>
-    <div class="vg-card" id="card-nc-record">
-      <h3 class="vg-h3">Conversion track record</h3>
-      <div class="vg-scroll">
-        <table class="vg-table vg-record" id="nc-record" data-source="weekly">
-          <thead><tr><th>Week</th><th>New</th><th>Joined</th><th>Rate</th><th>Running</th></tr></thead>
-          <tbody data-draw="nc-record"></tbody>
-        </table>
-      </div>
-      <p class="vg-note vg-wk-note">Running is every new client who joined, divided by every new client, up to that week.</p>
-    </div>
-    <h3 class="vg-h3">This month</h3>
-    <div class="vg-cards">
-      <div class="vg-card" id="np-new">
-        <p class="vg-k">New patients</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="new_clients" data-row="0">—</span></p>
-        <p class="vg-note"><span class="vg-cmp"><span data-draw="delta" data-source="kpis" data-field="new_clients_change" data-row="0">—</span> vs <span data-draw="fig" data-source="kpis" data-field="prev_month_label" data-row="0" data-fmt="text">—</span></span></p>
-      </div>
-      <div class="vg-card" id="np-conv">
-        <p class="vg-k">Joined a membership or package</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="conv_pct" data-row="0" data-fmt="pct">—</span> <small>goal <span data-draw="goal" data-goal="conv">—</span></small></p>
-        <p class="vg-note"><span class="vg-cmp"><span data-draw="delta" data-source="kpis" data-field="conv_change_pts" data-row="0" data-fmt="pts">—</span> vs <span data-draw="fig" data-source="kpis" data-field="prev_month_label" data-row="0" data-fmt="text">—</span></span></p>
-      </div>
-      <div class="vg-card" id="np-online">
-        <p class="vg-k">Booked online</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="online_pct" data-row="0" data-fmt="pct">—</span></p>
-        <p class="vg-note">Share of visits this month</p>
-      </div>
-    </div>
-    <div class="vg-two">
-      <div class="vg-card" id="card-chart-new">
-        <h3 class="vg-h3">New patients by month</h3>
-        <ul class="vg-legend"><li><i data-swatch="0"></i>Joined a membership</li><li><i data-swatch="1"></i>Bought a package</li><li><i data-swatch="muted"></i>Neither yet</li></ul>
-        <div class="vg-chart" id="chart-new" data-draw="chart-new" data-source="monthly" data-label="New patients each month, split by whether they joined a membership, bought a package, or neither">—</div>
-      </div>
-      <div class="vg-card" id="card-chart-conv">
-        <h3 class="vg-h3">Share who joined</h3>
-        <div class="vg-chart" id="chart-conv" data-draw="chart-conv" data-source="trend" data-label="Share of new clients who joined a membership or package each month, against the goal">—</div>
-      </div>
+    <div class="vg-card" id="card-chart-new">
+      <h3 class="vg-h3">New patients by month</h3>
+      <ul class="vg-legend"><li><i data-swatch="0"></i>Joined a membership</li><li><i data-swatch="1"></i>Bought a package</li><li><i data-swatch="muted"></i>Neither yet</li></ul>
+      <div class="vg-chart" id="chart-new" data-draw="chart-new" data-source="monthly" data-label="New patients each month, split by whether they joined a membership, bought a package, or neither">—</div>
     </div>
     <div class="vg-card" id="card-chart-sources">
       <h3 class="vg-h3">Where new patients come from, last 90 days</h3>
@@ -844,8 +791,6 @@
         <dt>Visit</dt><dd>An appointment whose day has arrived and was not cancelled. A sale for an appointment booked before live tracking began counts as a visit on the day it was paid.</dd>
         <dt>Revenue</dt><dd>What clients were charged after discounts, before tax and tips, counted on the day the sale closed.</dd>
         <dt>Live tracking</dt><dd>Numbers come from events Mangomint sends as they happen. Nothing from before the first event is included unless it was entered by hand.</dd>
-        <dt>Still deciding</dt><dd>A new client who has come in, is inside their first 30 days and has not bought a membership or package yet. After 30 days they count as did not join.</dd>
-        <dt>Running conversion</dt><dd>All new clients who joined, divided by all new clients, across the weeks shown.</dd>
         <dt>Memberships started, by provider</dt><dd>A new membership is credited to the provider the client saw that day or the day before. Monthly dues are not counted as new memberships.</dd>
         <dt>Not included</dt><dd>Costs and profit are not part of the Mangomint pages. Spending is on the Relay Banking pages.</dd>
         <dt>Relay Banking</dt><dd>Balances and transactions copied from the clinic's Relay accounts. The date under each page title shows when they were last copied.</dd>
