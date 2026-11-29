@@ -59,7 +59,6 @@
     const months = ok && Array.isArray(state.raw.monthly) ? state.raw.monthly.length : 0;
     show('note-error', state.status === 'error');
     show('note-empty', ok && months === 0);
-    show('note-early', ok && months > 0 && months < 3);
     show('note-baseline', ok && months > 0 && !state.raw.member_baseline_set);
     const u = $('updated');
     if (u && ok) u.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

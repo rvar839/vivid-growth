@@ -1550,7 +1550,5 @@
       e.hidden = !recent;
       e.textContent = recent ? ` · counted from ${sinceText}, when live tracking began` : '';
     });
-    const early = document.getElementById('note-early');
-    if (early && recent) early.textContent = `Live tracking began ${sinceText}. This week and this month only count from that day, so they will look low until a full period is in. Earlier weeks come from your sheet.`;
   });
 })();
