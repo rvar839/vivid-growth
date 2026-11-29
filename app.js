@@ -354,7 +354,7 @@
   const ALL_KPIS = [
     { key: 'revenue', label: 'Revenue', how: 'above', bench: 20000, basic: true, fmt: money, val: (w) => +w.revenue },
     { key: 'new_clients', label: 'New clients showed', how: 'above', bench: 4, basic: true, fmt: int, val: (w) => +w.new_clients },
-    { key: 'conversion', label: 'New client membership/package sales %', how: 'above', bench: 40, basic: true, fmt: pctFmt, val: (w) => pctOf(w.joined, w.new_clients) ?? 0 }, // no new clients counts as 0%, as on the team's sheet
+    { key: 'onboarded', label: 'Memberships / packages onboarded (any client)', how: 'above', bench: 2, fmt: int, val: (w) => +w.membership_starts + +w.packages_sold }, // every membership started and package sold that week, new client or not
     { key: 'rebook', label: 'Rebook rate', how: 'min', bench: 60, fmt: pctFmt, val: (w) => pctOf(w.visits_rebooked, w.visits) },
     { key: 'net_members', label: 'Net new members', how: 'min', bench: 3, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + int(Math.abs(v)), val: (w) => +w.membership_starts - +w.membership_cancels },
     { key: 'visits', label: 'Completed visits', how: 'min', bench: 65, fmt: int, val: (w) => +w.visits },
@@ -372,7 +372,9 @@
     { key: 'source_recorded', label: 'New clients with a source recorded', how: 'min', bench: 90, fmt: pctFmt, val: (w) => pctOf(w.new_clients_with_source, w.new_clients) },
     { key: 'online', label: 'Booked online', how: 'min', bench: 40, fmt: pctFmt, val: (w) => pctOf(w.visits_booked_online, w.visits) },
   ];
-  const REPORT_KEYS = ['new_clients', 'conversion', 'rebook', 'revenue']; // the rows on the Scorecard, in the team's order
+  // new-client conversion is no longer a weekly KPI row, but the New Clients page and the provider tables still use it
+  const CONV_KPI = { key: 'conversion', label: 'New client membership/package sales %', how: 'above', bench: 40, basic: true, fmt: pctFmt, val: (w) => pctOf(w.joined, w.new_clients) ?? 0 }; // no new clients counts as 0%, as on the team's sheet
+  const REPORT_KEYS = ['new_clients', 'onboarded', 'rebook', 'revenue']; // the rows on the Scorecard, in the team's order
   const kpiBench = (k) => { const b = ((window.VG_GOALS || {}).weekly || {})[k.key]; return b != null ? +b : k.bench; }; // a saved benchmark wins over the default
   const kpiText = (k, b) => (b == null ? '—' : k.how === 'above' ? 'Above ' + k.fmt(b) : k.fmt(b) + (k.how === 'max' ? ' or less' : ' or more'));
   const kpiHit = (k, v, b) => (k.how === 'above' ? v > b : k.how === 'max' ? v <= b : v >= b);
@@ -430,7 +432,7 @@
     el.textContent = `Reported ${weekDay(last.report_date || last.week_end)}: ${judged.filter((x) => kpiHit(x.k, x.v, x.b)).length} of ${judged.length} benchmarks hit`;
   }
   // ---------- one table per provider: their own numbers, week by week ----------
-  const benchFor = (key) => kpiBench(ALL_KPIS.find((k) => k.key === key)); // providers are held to the same benchmarks as the clinic
+  const benchFor = (key) => kpiBench(kpiOf(key)); // providers are held to the same benchmarks as the clinic
   const PROVIDER_KPIS = [
     { label: 'Rebook rate', how: 'min', bench: () => benchFor('rebook'), fmt: pctFmt, val: (w) => pctOf(w.rebooked, w.visits) },
     { label: 'Visits with a product sold', how: 'min', bench: () => benchFor('product_attach'), fmt: pctFmt, val: (w) => pctOf(w.service_sales_with_product, w.service_sales) },
@@ -788,7 +790,7 @@
 
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const shortDay = (iso) => d3.utcFormat('%b %-d')(parseMonth(iso));
-  const kpiOf = (key) => ALL_KPIS.find((k) => k.key === key);
+  const kpiOf = (key) => [...ALL_KPIS, CONV_KPI].find((k) => k.key === key);
   const plural = (n, one, many) => `${int(n)} ${n === 1 ? one : many}`;
   function meter(share, hit) {
     const m = mk('span', 'vg-meter vg-meter-' + (hit ? 'hit' : 'go')), fill = mk('span');
@@ -831,7 +833,7 @@
   // one short instruction per KPI; revenue and its growth are results of the others, so they are never a flag
   const PLAYS = {
     new_clients: 'Ask every happy client for a review and a referral.',
-    conversion: 'Offer a membership or package at every first checkout.',
+    onboarded: 'Offer a membership or package at every checkout, to regulars as well as new clients.',
     rebook: 'Book the next visit before the client leaves the room.',
     net_members: 'Offer membership to every regular who is not a member.',
     visits: 'Text clients not seen in 60 days to fill open slots.',
