@@ -22,4 +22,7 @@ clinic's own accounts added up per day. Account and card numbers are never sent,
 The bank data is copied from Relay into the Supabase tables `relay_accounts`, `relay_cards` and `relay_transactions`;
 the pages show when the last copy was made.
 
+When `app.js` or `shim.js` changes, bump the `?v=` number on their script tags at the bottom of `index.html`.
+That makes browsers fetch the new file with the new page, so the two never get out of step.
+
 To change the goals (150 members, 40% conversion), edit the constants at the top of `app.js`.
