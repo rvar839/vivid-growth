@@ -891,7 +891,7 @@
     const r = window.VG_ROLLING30;
     if (!r) { el.textContent = dash.data('monthly').status === 'ok' ? 'The 30-day totals are not available yet.' : '—'; return; }
     const g = (window.VG_GOALS || {}).rolling30 || {};
-    const goalRev = g.revenue != null ? +g.revenue : 80000, goalTicket = g.avg_ticket != null ? +g.avg_ticket : 150;
+    const goalRev = g.revenue != null ? +g.revenue : 40000, goalTicket = g.avg_ticket != null ? +g.avg_ticket : 150;
     const rev = +r.revenue, visits = +r.visits, ticket = visits ? +r.revenue_visits / visits : null;
     const span = `${shortDay(r.from)} to ${shortDay(r.to)}`;
     // until live tracking is 30 days old the window is only partly filled, so say how much of it has numbers
@@ -1249,7 +1249,7 @@
   };
   const OTHER_CAT = 'Uncategorized';
   const STILL = 'Still in the bank', BEFORE = 'Already in the bank';
-  let relayPeriod = 'month';
+  let relayPeriod = '30'; // the Relay pages open on the last 30 days
 
   const relayRows = (id) => { const s = dash.data(id); return s.status === 'ok' ? s.data : null; };
   const relayReady = () => !!(relayRows('relay_tx') && relayRows('relay_moves') && relayRows('relay_accounts') && relayRows('relay_meta'));
