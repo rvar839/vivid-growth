@@ -321,6 +321,11 @@
   dash.draw('goal', (el) => {
     el.textContent = el.dataset.goal === 'members' ? int(GOAL_MEMBERS()) : GOAL_CONV() + '%';
   });
+  dash.draw('member-goal-line', (el) => { // the headline goal at the top of the Members page
+    const by = ((window.VG_GOALS || {}).members || {}).by_year;
+    const b = (t) => { const n = document.createElement('b'); n.textContent = t; return n; };
+    el.replaceChildren('Goal: ', b(int(GOAL_MEMBERS())), ' members', ...(by ? [' by ', b(String(by))] : []));
+  });
   dash.draw('owner', (el) => { el.textContent = (window.VG_GOALS || {}).owner || 'Not assigned'; });
 
   const STATUS = { on: 'On track', risk: 'At risk', behind: 'Behind', none: 'No target set', wait: 'No data yet' };
