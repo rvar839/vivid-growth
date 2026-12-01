@@ -355,7 +355,7 @@
   const ALL_KPIS = [
     { key: 'revenue', label: 'Revenue', how: 'above', bench: 20000, basic: true, fmt: money, val: (w) => +w.revenue },
     { key: 'new_clients', label: 'New clients showed', how: 'above', bench: 4, basic: true, fmt: int, val: (w) => +w.new_clients },
-    { key: 'onboarded', label: 'Memberships Onboarded', how: 'above', bench: 1, fmt: int, val: (w) => +w.membership_starts }, // every membership started that week, new client or not; packages are no longer counted here
+    { key: 'onboarded', label: 'Memberships Onboarded', how: 'min', bench: 1, fmt: int, val: (w) => +w.membership_starts }, // every membership started that week, new client or not; packages are no longer counted here
     { key: 'rebook', label: 'Rebook rate', how: 'min', bench: 70, fmt: pctFmt, val: (w) => pctOf(w.visits_rebooked, w.visits) },
     { key: 'net_members', label: 'Net new members', how: 'min', bench: 3, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + int(Math.abs(v)), val: (w) => +w.membership_starts - +w.membership_cancels },
     { key: 'visits', label: 'Completed visits', how: 'min', bench: 65, fmt: int, val: (w) => +w.visits },
