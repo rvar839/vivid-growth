@@ -10,7 +10,7 @@
 <style>
   :root {
     --color-fg: #1b1726; --color-fg-muted: #6a6578; --color-bg: #fbfaf8; --color-panel: #ffffff; --color-border-line: #e6e2ea;
-    --color-ok: #16794a; --color-warn: #b7791f; --color-bad: #c23a2b;
+    --color-ok: #16794a; --color-warn: #b7791f; --color-bad: #c23a2b; --color-gold: #c9a227; --color-gold-ink: #7a5d00;
     --font-anthropic-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-anthropic-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --cds-font-size-caption: 12.5px; --cds-font-size-body: 14.5px; --cds-font-size-heading: 17px; --cds-font-size-title: 28px; --cds-font-weight-medium: 600;
@@ -23,7 +23,7 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --color-fg: #f1eef6; --color-fg-muted: #a39db3; --color-bg: #15121d; --color-panel: #1e1a29; --color-border-line: #332d42;
-      --color-ok: #4cc38a; --color-warn: #e0a84a; --color-bad: #f0715f;
+      --color-ok: #4cc38a; --color-warn: #e0a84a; --color-bad: #f0715f; --color-gold: #d9b84a; --color-gold-ink: #e6cb72;
       --cds-chart-muted: #4a4459; --cds-chart-grid: #2a2536; --cds-chart-reference: #8f88a3; --cds-text-secondary: #a39db3;
       --cds-surface-popover: #262133; --cds-border: #3a3449; --cds-shadow-popover: 0 6px 20px rgba(0, 0, 0, 0.5);
       --s0: #9b82ff; --s1: #3cc4ae; --s2: #f08a5d; --s3: #e3b65a; --s4: #6f9bf0;
@@ -243,6 +243,19 @@
   .vg-wk .vg-now { background: var(--color-bg); }
   .vg-wk thead th.vg-now { color: var(--color-fg); }
   .vg-wk-note { margin-top: var(--cds-gap-sm); }
+  /* the fixed half of a weekly table (metric and benchmark) sits in a gold box; the reported weeks stay plain */
+  .vg-wk th.vg-def, .vg-wk td.vg-def {
+    background: color-mix(in srgb, var(--color-gold) 11%, var(--color-panel)); border-bottom-color: color-mix(in srgb, var(--color-gold) 32%, var(--color-panel));
+    box-shadow: var(--def-l, 0 0 transparent), var(--def-r, 0 0 transparent), var(--def-t, 0 0 transparent), var(--def-b, 0 0 transparent); }
+  .vg-wk .vg-def-l { --def-l: inset 2px 0 0 var(--color-gold); }
+  .vg-wk .vg-def-r { --def-r: inset -2px 0 0 var(--color-gold); }
+  .vg-wk .vg-def-t { --def-t: inset 0 2px 0 var(--color-gold); }
+  .vg-wk .vg-def-b { --def-b: inset 0 -2px 0 var(--color-gold); }
+  .vg-wk .vg-def:first-child { padding-left: var(--cds-pad-md); }
+  .vg-wk td.vg-bench.vg-def { color: var(--color-fg); }
+  .vg-wk .vg-grp th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: var(--cds-font-weight-medium); padding-top: var(--cds-pad-sm); padding-bottom: var(--cds-pad-sm); white-space: nowrap; }
+  .vg-wk .vg-grp th.vg-def { color: var(--color-gold-ink); text-align: left; min-width: 0; }
+  .vg-wk .vg-grp th.vg-rep { text-align: center; color: var(--color-fg-muted); }
   #chart-week-revenue { min-height: 300px; }
   .vg-wk td.vg-rankcol { text-align: left; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); width: 2em; padding-left: 0; }
   .vg-wk-ranked td.vg-val { font-size: var(--cds-font-size-body); }
@@ -947,8 +960,8 @@
   </main>
 </div></div>
 <script src="d3.min.js"></script>
-<script src="shim.js?v=202612011442"></script>
-<script src="app.js?v=202612011442"></script>
+<script src="shim.js?v=202612011525"></script>
+<script src="app.js?v=202612011525"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>

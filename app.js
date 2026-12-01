@@ -393,20 +393,31 @@
     if (!weeks.length) { el.textContent = s.status === 'ok' ? 'No weeks to show yet' : '—'; return; }
     const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const table = node('table', 'vg-wk' + (ranked ? ' vg-wk-ranked' : ''));
-    const head = node('tr');
-    if (ranked) head.append(node('td', 'vg-rankcol', '#'));
-    head.append(node('th', null, 'KPI'));
-    if (!narrow) head.append(node('th', 'vg-bench-head', 'Benchmark'));
+    // The metric and its benchmark are set in advance; the week columns are what was reported.
+    // A gold box runs around the fixed columns and a band above the header names the two halves.
+    const boxed = (cells, bottom) => { cells.forEach((c) => c.classList.add('vg-def')); cells[0].classList.add('vg-def-l'); cells[cells.length - 1].classList.add('vg-def-r'); if (bottom) cells.forEach((c) => c.classList.add('vg-def-b')); };
+    const group = node('tr', 'vg-grp');
+    const defGroup = node('th', 'vg-def vg-def-l vg-def-r vg-def-t', narrow ? 'Definitions' : 'Definitions · fixed');
+    defGroup.colSpan = (ranked ? 1 : 0) + 1 + (narrow ? 0 : 1);
+    const repGroup = node('th', 'vg-rep', narrow ? 'Reported' : 'Reported numbers · by week');
+    repGroup.colSpan = weeks.length;
+    group.append(defGroup, repGroup);
+    const head = node('tr', 'vg-cols'), headDef = [];
+    if (ranked) headDef.push(node('td', 'vg-rankcol', '#'));
+    headDef.push(node('th', null, 'Metric'));
+    if (!narrow) headDef.push(node('th', 'vg-bench-head', 'Benchmark'));
+    boxed(headDef); head.append(...headDef);
     for (const w of weeks) head.append(node('th', weekDone(w) ? null : 'vg-now', weekDone(w) ? weekDay(w.report_date || w.week_end) : narrow ? 'Now' : 'This week'));
-    const thead = node('thead'); thead.append(head);
+    const thead = node('thead'); thead.append(group, head);
     const tbody = node('tbody');
-    kpis.forEach((k) => {
-      const tr = node('tr'), bench = kpiBench(k), benchText = kpiText(k, bench);
-      if (ranked) tr.append(node('td', 'vg-rankcol', String(ALL_KPIS.indexOf(k) + 1)));
+    kpis.forEach((k, i) => {
+      const tr = node('tr'), bench = kpiBench(k), benchText = kpiText(k, bench), def = [];
+      if (ranked) def.push(node('td', 'vg-rankcol', String(ALL_KPIS.indexOf(k) + 1)));
       const name = node('th', null, k.label.replace('/', '/\u200b').replace(' %', '\u00a0%')); // lets a long label wrap after the slash
       if (narrow) name.append(node('span', 'vg-bench-under', benchText));
-      tr.append(name);
-      if (!narrow) tr.append(node('td', 'vg-bench', benchText));
+      def.push(name);
+      if (!narrow) def.push(node('td', 'vg-bench', benchText));
+      boxed(def, i === kpis.length - 1); tr.append(...def);
       for (const w of weeks) {
         const v = kpiVal(k, w, all[all.indexOf(w) - 1]);
         const hit = v != null && bench != null && kpiHit(k, v, bench);
@@ -420,7 +431,7 @@
     el.replaceChildren(table);
     // on the Scorecard the benchmark stays put beside the KPI name when the weeks scroll sideways
     if (!ranked && !narrow) {
-      const first = table.querySelector('thead th:first-child').getBoundingClientRect().width;
+      const first = table.querySelector('thead tr.vg-cols th:first-child').getBoundingClientRect().width;
       table.querySelectorAll('.vg-bench-head, td.vg-bench').forEach((c) => { c.classList.add('vg-frozen'); c.style.left = first + 'px'; });
     }
   }
