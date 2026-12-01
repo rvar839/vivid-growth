@@ -435,6 +435,86 @@
       table.querySelectorAll('.vg-bench-head, td.vg-bench').forEach((c) => { c.classList.add('vg-frozen'); c.style.left = first + 'px'; });
     }
   }
+  // The Scorecard's weekly view: one row per metric. Left to right it answers three questions in order:
+  // what is the metric and its target, did last week hit it, and which way is it heading. The week in
+  // progress sits apart at the end so a part-week is never read as a result.
+  function scoreRows(el, kpis) {
+    const s = dash.data('weekly');
+    const all = s.status === 'ok' ? s.data : [];
+    if (!all.length) { el.textContent = s.status === 'ok' ? 'No weeks to show yet' : '—'; return; }
+    const narrow = el.clientWidth < 640;
+    const done = all.filter(weekDone).slice(narrow ? -4 : -5);
+    const last = done[done.length - 1], now = all.find((w) => !weekDone(w));
+    const prevOf = (w) => all[all.indexOf(w) - 1];
+    const day = (w) => weekDay(w.report_date || w.week_end);
+    const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const wrap = node('div', 'vg-sc' + (narrow ? ' vg-sc-narrow' : ''));
+    const slots = (cells) => { const g = node('div', 'vg-sc-slots'); g.style.gridTemplateColumns = `repeat(${done.length}, minmax(0, 1fr))`; g.append(...cells); return g; };
+
+    if (!narrow) {
+      const head = node('div', 'vg-sc-row vg-sc-head');
+      head.append(node('div', null, 'Metric and target'), node('div', null, last ? `Last week · ${day(last)}` : 'Last week'));
+      const trend = node('div', 'vg-sc-trendhead');
+      const cap = node('span', null, `Past ${done.length} weeks`); cap.append(node('i', 'vg-sc-key'), document.createTextNode('target')); trend.append(cap, slots(done.map((w, i) => node('span', i === done.length - 1 ? 'vg-sc-latest' : null, day(w)))));
+      head.append(trend, node('div', 'vg-sc-nowcol', 'This week so far'));
+      wrap.append(head);
+    }
+    for (const k of kpis) {
+      const bench = kpiBench(k), target = bench == null ? null : kpiText(k, bench);
+      const isPct = /%$/.test(k.fmt(1));
+      const vals = done.map((w) => kpiVal(k, w, prevOf(w)));
+      const v = last ? vals[vals.length - 1] : null;
+      const hit = v != null && bench != null ? kpiHit(k, v, bench) : null;
+      const row = node('div', 'vg-sc-row' + (hit == null ? '' : hit ? ' vg-sc-hit' : ' vg-sc-miss'));
+
+      const name = node('div', 'vg-sc-name');
+      name.append(node('strong', null, k.label));
+      if (target) { const t = node('span', 'vg-sc-target'); t.append(node('i', null, 'Target'), document.createTextNode(' ' + target.replace(/^Above/, 'above'))); name.append(t); }
+
+      const lastCell = node('div', 'vg-sc-last');
+      if (narrow) lastCell.append(node('span', 'vg-sc-cap', last ? `Last week · ${day(last)}` : 'Last week'));
+      const big = node('div', 'vg-sc-big');
+      big.append(node('b', null, v == null ? '—' : k.fmt(v)));
+      if (hit != null) big.append(node('span', 'vg-sc-pill', hit ? 'Hit' : 'Missed'));
+      lastCell.append(big);
+      if (hit != null) {
+        const d = Math.abs(v - bench);
+        const amount = isPct ? (d < 10 ? Math.round(d * 10) / 10 : Math.round(d)) + (d === 1 ? ' pt' : ' pts') : (k.fmt === money ? money(d) : int(d));
+        const side = k.how === 'max' ? (v > bench ? 'over the limit' : 'under the limit') : v >= bench ? 'above target' : 'below target';
+        lastCell.append(node('span', 'vg-sc-gap', d === 0 ? (hit ? 'Right on target' : 'On the line, needs more') : `${amount} ${side}`));
+      } else lastCell.append(node('span', 'vg-sc-gap', 'Not reported'));
+
+      // trend: one bar per finished week on a shared scale, with the target as a dashed line
+      const trend = node('div', 'vg-sc-trend');
+      if (narrow) { const cap = node('span', 'vg-sc-cap', `Past ${done.length} weeks`); cap.append(node('i', 'vg-sc-key'), document.createTextNode('target')); trend.append(cap); }
+      const top = (Math.max(bench || 0, d3.max(vals, (x) => (x == null ? 0 : x)) || 0) || 1) * 1.18; // headroom, so the target line never touches the numbers above it
+      const cells = done.map((w, i) => {
+        const x = vals[i], ok = x != null && bench != null ? kpiHit(k, x, bench) : null;
+        const c = node('div', 'vg-sc-slot' + (ok == null ? '' : ok ? ' vg-sc-ok' : ' vg-sc-bad') + (i === done.length - 1 ? ' vg-sc-latest' : ''));
+        c.title = `Week reported ${day(w)}: ${x == null ? 'not reported' : k.fmt(x)}${target ? ' · target ' + target.toLowerCase() : ''}`;
+        c.append(node('span', 'vg-sc-num', x == null ? '—' : k.fmt(x)));
+        const track = node('div', 'vg-sc-track');
+        if (x != null) { const bar = node('div', 'vg-sc-bar'); bar.style.height = Math.max(3, (Math.max(0, x) / top) * 100) + '%'; track.append(bar); }
+        c.append(track);
+        if (narrow) c.append(node('span', 'vg-sc-date', day(w)));
+        return c;
+      });
+      const grid = slots(cells);
+      if (bench != null) { const line = node('div', 'vg-sc-line'); line.style.setProperty('--at-n', Math.min(1, bench / top)); line.title = 'Target: ' + target; grid.append(line); }
+      trend.append(grid);
+
+      const nowCell = node('div', 'vg-sc-now vg-sc-nowcol');
+      if (narrow) nowCell.append(node('span', 'vg-sc-cap', 'This week so far'));
+      const nv = now ? kpiVal(k, now, prevOf(now)) : null;
+      const nowHit = nv != null && bench != null && k.how !== 'max' && kpiHit(k, nv, bench);
+      nowCell.append(node('b', nowHit ? 'vg-sc-ok' : null, nv == null ? '—' : k.fmt(nv)));
+      nowCell.append(node('span', 'vg-sc-gap', !now ? 'Not started' : nv == null ? 'Shown when the week ends' : nowHit ? 'Target already met' : 'In progress'));
+
+      row.append(name, lastCell, trend, nowCell);
+      wrap.append(row);
+    }
+    el.replaceChildren(wrap);
+  }
   function weekSummary(el, kpis) {
     const s = dash.data('weekly');
     const all = s.status === 'ok' ? s.data : [];
@@ -541,7 +621,7 @@
   });
 
   const REPORT_KPIS = REPORT_KEYS.map((key) => ALL_KPIS.find((k) => k.key === key));
-  dash.draw('week-table', (el) => weekTable(el, REPORT_KPIS, false));
+  dash.draw('week-table', (el) => scoreRows(el, REPORT_KPIS));
   dash.draw('week-summary', (el) => weekSummary(el, REPORT_KPIS));
   dash.draw('misc-table', (el) => weekTable(el, ALL_KPIS, true));
   dash.draw('misc-summary', (el) => weekSummary(el, ALL_KPIS));
