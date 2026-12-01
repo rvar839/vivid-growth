@@ -461,7 +461,6 @@
     }
     for (const k of kpis) {
       const bench = kpiBench(k), target = bench == null ? null : kpiText(k, bench);
-      const isPct = /%$/.test(k.fmt(1));
       const vals = done.map((w) => kpiVal(k, w, prevOf(w)));
       const v = last ? vals[vals.length - 1] : null;
       const hit = v != null && bench != null ? kpiHit(k, v, bench) : null;
@@ -477,12 +476,7 @@
       big.append(node('b', null, v == null ? '—' : k.fmt(v)));
       if (hit != null) big.append(node('span', 'vg-sc-pill', hit ? 'Hit' : 'Missed'));
       lastCell.append(big);
-      if (hit != null) {
-        const d = Math.abs(v - bench);
-        const amount = isPct ? (d < 10 ? Math.round(d * 10) / 10 : Math.round(d)) + (d === 1 ? ' pt' : ' pts') : (k.fmt === money ? money(d) : int(d));
-        const side = k.how === 'max' ? (v > bench ? 'over the limit' : 'under the limit') : v >= bench ? 'above target' : 'below target';
-        lastCell.append(node('span', 'vg-sc-gap', d === 0 ? (hit ? 'Right on target' : 'On the line, needs more') : `${amount} ${side}`));
-      } else lastCell.append(node('span', 'vg-sc-gap', 'Not reported'));
+      if (hit == null) lastCell.append(node('span', 'vg-sc-gap', 'Not reported'));
 
       // trend: one bar per finished week on a shared scale, with the target as a dashed line
       const trend = node('div', 'vg-sc-trend');
