@@ -707,25 +707,7 @@
       <h2 class="vg-title">Revenue</h2>
       <p class="vg-meta"><span data-draw="fig" data-source="kpis" data-field="month_label" data-row="0" data-fmt="text">—</span><span class="vg-since" hidden></span></p>
     </header>
-    <div class="vg-cards">
-      <div class="vg-card" id="rev-total">
-        <p class="vg-k">Revenue</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="revenue" data-row="0" data-fmt="money">—</span></p>
-        <p class="vg-note"><span class="vg-cmp"><span data-draw="delta" data-source="kpis" data-field="revenue_change_pct" data-row="0" data-fmt="pct">—</span> vs <span data-draw="fig" data-source="kpis" data-field="prev_month_label" data-row="0" data-fmt="text">—</span></span></p>
-      </div>
-      <div class="vg-card" id="rev-ticket">
-        <p class="vg-k">Average per visit</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="avg_ticket" data-row="0" data-fmt="money">—</span></p>
-      </div>
-      <div class="vg-card" id="rev-dues">
-        <p class="vg-k">Membership dues</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="recurring_revenue" data-row="0" data-fmt="money">—</span></p>
-      </div>
-      <div class="vg-card" id="rev-discounts">
-        <p class="vg-k">Discounts given</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="discounts" data-row="0" data-fmt="money">—</span></p>
-      </div>
-    </div>
+    <div class="vg-tiles vg-tiles-top" id="rev-rolling" data-draw="rev-rolling" data-source="monthly">—</div>
     <div class="vg-two">
       <div class="vg-card" id="card-chart-revenue">
         <h3 class="vg-h3">Revenue by type</h3>
@@ -994,8 +976,8 @@
   </main>
 </div></div>
 <script src="d3.min.js"></script>
-<script src="shim.js?v=202612011634"></script>
-<script src="app.js?v=202612011634"></script>
+<script src="shim.js?v=202612011650"></script>
+<script src="app.js?v=202612011650"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>

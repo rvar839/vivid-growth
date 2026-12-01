@@ -886,6 +886,23 @@
     el.style.display = '';
     el.textContent = `${int(now)} members in ${monthYear(parseMonth(road.actual[i].month))}. The goal line of ${int(road.per)} new members a month, counted from ${monthYear(parseMonth(road.actual[0].month))}, puts this month at ${int(want)}, so membership is ${gap > 0 ? int(gap) + ' behind the goal line' : gap < 0 ? int(-gap) + ' ahead of the goal line' : 'on the goal line'}.`;
   });
+  // Revenue page headline: the last 30 days (today and the 29 before it) against the 30-day goals
+  dash.draw('rev-rolling', (el) => {
+    const r = window.VG_ROLLING30;
+    if (!r) { el.textContent = dash.data('monthly').status === 'ok' ? 'The 30-day totals are not available yet.' : '—'; return; }
+    const g = (window.VG_GOALS || {}).rolling30 || {};
+    const goalRev = g.revenue != null ? +g.revenue : 80000, goalTicket = g.avg_ticket != null ? +g.avg_ticket : 150;
+    const rev = +r.revenue, visits = +r.visits, ticket = visits ? +r.revenue_visits / visits : null;
+    const span = `${shortDay(r.from)} to ${shortDay(r.to)}`;
+    // until live tracking is 30 days old the window is only partly filled, so say how much of it has numbers
+    const partial = r.first_sale && r.first_sale > r.from ? ` Live tracking began ${shortDay(r.first_sale)}, so only ${Math.round((parseMonth(r.to) - parseMonth(r.first_sale)) / 864e5) + 1} of the 30 days have numbers.` : '';
+    el.replaceChildren(
+      goalTile({ label: 'Total revenue, last 30 days', value: money(rev), bench: `Goal: ${money(goalRev)} in 30 days`, hit: rev >= goalRev, share: rev / goalRev, state: 'Below goal',
+        detail: `${span}.${partial}` }),
+      goalTile({ label: 'Average ticket, last 30 days', value: ticket == null ? '—' : money(ticket), bench: `Goal: above ${money(goalTicket)}`, hit: ticket != null && ticket > goalTicket, share: ticket == null ? 0 : ticket / goalTicket, state: ticket == null ? 'No visits yet' : 'Below goal',
+        detail: visits ? `${money(+r.revenue_visits)} in services and products across ${int(visits)} visits.` : 'No completed visits in the last 30 days.' }),
+    );
+  });
   dash.draw('chart-revenue', (el) => {
     const d = rowsOf(el, ['monthly']); if (!d) return;
     stackedBars(el, d[0], STREAMS.map(([key, label], i) => ({ key, label, color: dash.colors[i] })), thousands, money);

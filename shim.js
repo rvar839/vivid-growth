@@ -104,6 +104,7 @@
     window.VG_GOALS = state.raw.goals || {};
     window.VG_TODAY = state.raw.today || null;
     window.VG_SINCE = state.raw.tracking_since || null;
+    window.VG_ROLLING30 = state.raw.rolling30 || null; // revenue and visits for today and the 29 days before it
     window.VG_MEMBER_EVENTS = !!state.raw.membership_events_seen;
     state.status = 'ok';
     keepCode(code);
