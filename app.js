@@ -672,6 +672,77 @@
       (r) => [monthYear(parseMonth(r.month)), `${o.name}: ${o.fmt(+r[o.key])}`, ...(o.goal ? [`Goal: ${o.fmt(o.goal)}`] : [])]);
   }
 
+  // Road to the membership goal: month-end member counts typed in for the months before live tracking, then the live
+  // months, then three empty months ahead. The goal line adds a set number of members a month from the first month.
+  function memberRoadRows(known) {
+    const g = (window.VG_GOALS || {}).members || {};
+    const per = g.per_month != null && +g.per_month > 0 ? +g.per_month : null;
+    const firstLive = known.length ? known[0].month : '9999-12-31';
+    const typed = (Array.isArray(g.history) ? g.history : []).filter((r) => r && r.month < firstLive && r.count != null)
+      .map((r) => ({ month: r.month, active_members: +r.count, typed: true })).sort((p, q) => d3.ascending(p.month, q.month));
+    const actual = typed.concat(known);
+    const months = actual.map((r) => r.month);
+    if (months.length) for (let i = 1; i <= 3; i++) { const d = parseMonth(months[actual.length - 1]); d.setUTCMonth(d.getUTCMonth() + i); months.push(d3.utcFormat('%Y-%m-%d')(d)); }
+    const start = actual.length ? +actual[0].active_members : 0;
+    return { actual, months, per, pace: months.map((m, i) => start + (per || 0) * i) };
+  }
+  function memberRoad(el, road, goal) {
+    const f = frame(el, 280);
+    const { actual, months, pace, per } = road;
+    const last = actual[actual.length - 1], li = actual.length - 1;
+    const paceEnd = pace[pace.length - 1], paceText = `+${int(per)} a month: ${int(paceEnd)}`;
+    const top0 = Math.max(d3.max(actual, (r) => +r.active_members) || 1, paceEnd);
+    const showGoal = goal && goal <= top0 * 1.5; // the membership goal is drawn only once the chart reaches near it; until then it would flatten everything
+    const y = d3.scaleLinear().domain([0, Math.max(top0, showGoal ? goal : 0) * 1.12]).nice(4);
+    const ml = widest(f.svg, y.ticks(4).map(int)) + 12, mr = widest(f.svg, [paceText], 'vg-label') + 12, top = 22, base = f.h - 42;
+    y.range([base, top]);
+    const x = d3.scalePoint().domain(months).range([ml + 10, f.w - mr]);
+    const ok = 'var(--color-ok)', brand = dash.colors[0];
+    // the three months ahead sit on a faint band so it is clear nothing has been reported there yet
+    const half = x.step() / 2, fx = x(months[li]) + half;
+    f.svg.append('rect').attr('x', fx).attr('y', top - 8).attr('width', f.w - mr + 6 - fx).attr('height', base - top + 8).attr('rx', 4).style('fill', 'var(--color-bg)');
+    f.svg.append('text').attr('class', 'vg-tick').attr('x', (fx + f.w - mr + 6) / 2).attr('y', top + 6).attr('text-anchor', 'middle').text(x.step() * 3 > 110 ? 'Next 3 months' : 'Ahead');
+    yGrid(f, y, ml, f.w - mr, int);
+    xMonths(f, x, months, base);
+    // the year under January and under the first month, so a chart that crosses New Year reads correctly
+    f.svg.append('g').selectAll('text').data(months.filter((m, i) => i === 0 || m.slice(5, 7) === '01')).join('text').attr('class', 'vg-tick')
+      .attr('text-anchor', 'middle').attr('x', (m) => x(m)).attr('y', base + 32).text((m) => m.slice(0, 4));
+    if (showGoal) {
+      f.svg.append('line').attr('x1', ml).attr('x2', f.w - mr).attr('y1', y(goal)).attr('y2', y(goal)).style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '5 4').style('stroke-width', 1.5);
+      f.svg.append('text').attr('class', 'vg-tick').attr('x', ml + 6).attr('y', y(goal) - 6).text(`Goal ${int(goal)}`);
+    } else if (goal) {
+      f.svg.append('text').attr('class', 'vg-tick').attr('x', ml + 6).attr('y', top - 10).text(`The ${int(goal)} goal is above this chart`);
+    }
+    // goal line: dashed green, labelled where it ends
+    f.svg.append('path').datum(months).attr('fill', 'none').style('stroke', ok).style('stroke-width', 2).style('stroke-dasharray', '6 4')
+      .attr('d', d3.line().x((m) => x(m)).y((m, i) => y(pace[i])));
+    f.svg.append('text').attr('class', 'vg-label').attr('x', x(months[months.length - 1]) + 8).attr('y', y(paceEnd)).attr('dy', '0.32em').style('fill', ok).text(paceText);
+    const mid = Math.min(2, li), ang = (Math.atan2(y(pace[1]) - y(pace[0]), x.step()) * 180) / Math.PI;
+    if (x.step() >= 60) f.svg.append('text').attr('class', 'vg-tick').attr('text-anchor', 'middle').style('fill', ok) // a phone has no room for it beside the gap label
+      .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').style('stroke-width', 4).style('stroke-linejoin', 'round')
+      .attr('transform', `translate(${(x(months[mid]) + x(months[mid + 1])) / 2},${(y(pace[mid]) + y(pace[mid + 1])) / 2 - 8}) rotate(${ang})`).text(`Goal: +${int(per)} a month`);
+    // the gap this month between the goal line and the actual count
+    const gap = Math.round(pace[li] - +last.active_members);
+    if (gap !== 0 && Math.abs(y(pace[li]) - y(+last.active_members)) > 26) {
+      const gx = x(last.month), y1 = y(pace[li]), y2 = y(+last.active_members);
+      f.svg.append('line').attr('x1', gx).attr('x2', gx).attr('y1', y1 + (y2 > y1 ? 5 : -5)).attr('y2', y2 + (y2 > y1 ? -7 : 7)).style('stroke', 'var(--color-fg-muted)').style('stroke-width', 1);
+      f.svg.append('text').attr('class', 'vg-label').attr('x', gx - 8).attr('y', (y1 + y2) / 2).attr('dy', '0.32em').attr('text-anchor', 'end')
+        .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').style('stroke-width', 4).style('stroke-linejoin', 'round')
+        .style('fill', gap > 0 ? 'var(--color-bad)' : ok).text(gap > 0 ? `${int(gap)} behind` : `${int(-gap)} ahead`);
+    }
+    // actual members: solid line and dots
+    f.svg.append('path').datum(actual).attr('fill', 'none').style('stroke', brand).style('stroke-width', 2.5)
+      .attr('d', d3.line().x((r) => x(r.month)).y((r) => y(+r.active_members)));
+    f.svg.append('g').selectAll('circle').data(actual).join('circle').attr('r', 3.5).attr('cx', (r) => x(r.month)).attr('cy', (r) => y(+r.active_members)).style('fill', brand);
+    f.svg.append('text').attr('class', 'vg-label').attr('x', x(last.month) + 8).attr('y', y(+last.active_members)).attr('dy', '0.32em').text(`${int(+last.active_members)} members`);
+    hover(f.svg.append('g').selectAll('rect').data(months).join('rect').attr('x', (m) => x(m) - half).attr('width', x.step()).attr('y', top - 8).attr('height', base - top + 8).style('fill', 'transparent'), f, (m) => {
+      const i = months.indexOf(m), r = actual[i], want = pace[i];
+      if (!r) return [monthYear(parseMonth(m)), 'Not reported yet', `Goal line: ${int(want)}`];
+      const d = Math.round(want - +r.active_members);
+      return [monthYear(parseMonth(m)), `Active members: ${int(+r.active_members)}${r.typed ? ' (entered by hand)' : ''}`, `Goal line: ${int(want)}`, d > 0 ? `${int(d)} behind` : d < 0 ? `${int(-d)} ahead` : 'On the goal line'];
+    });
+  }
+
   function hBars(el, rows, o) {
     const rowH = 30, top = o.ref || o.goal ? 20 : 4;
     const f = frame(el, rows.length * rowH + top + 6);
@@ -723,7 +794,18 @@
     const d = rowsOf(el, ['monthly']); if (!d) return;
     const known = d[0].filter((r) => r.active_members != null);
     if (!known.length) { el.textContent = 'The member count appears once the starting number is entered.'; return; }
-    lineChart(el, known, { key: 'active_members', name: 'Active members', fmt: int, goal: GOAL_MEMBERS() });
+    const road = memberRoadRows(known);
+    if (!road.per) { lineChart(el, road.actual, { key: 'active_members', name: 'Active members', fmt: int, goal: GOAL_MEMBERS() }); return; }
+    memberRoad(el, road, GOAL_MEMBERS());
+  });
+  dash.draw('member-pace-note', (el) => {
+    const d = rowsOf(el, ['monthly']); if (!d) return;
+    const known = d[0].filter((r) => r.active_members != null);
+    const road = memberRoadRows(known);
+    if (!known.length || !road.per) { el.style.display = 'none'; return; }
+    const i = road.actual.length - 1, now = +road.actual[i].active_members, want = road.pace[i], gap = Math.round(want - now);
+    el.style.display = '';
+    el.textContent = `${int(now)} members in ${monthYear(parseMonth(road.actual[i].month))}. The goal line of ${int(road.per)} new members a month, counted from ${monthYear(parseMonth(road.actual[0].month))}, puts this month at ${int(want)}, so membership is ${gap > 0 ? int(gap) + ' behind the goal line' : gap < 0 ? int(-gap) + ' ahead of the goal line' : 'on the goal line'}.`;
   });
   dash.draw('chart-revenue', (el) => {
     const d = rowsOf(el, ['monthly']); if (!d) return;
