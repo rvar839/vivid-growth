@@ -454,7 +454,7 @@
     const day = (w) => weekDay(w.report_date || w.week_end);
     const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     // the goal in plain words: "more than 4", "at least 70%", "at most 5%"
-    const goalText = (k, b) => (k.how === 'above' ? 'more than ' : k.how === 'max' ? 'at most ' : 'at least ') + benchFmt(k, b);
+    const goalText = (k, b) => (k.how === 'above' ? 'More than ' : k.how === 'max' ? 'At most ' : 'At least ') + benchFmt(k, b);
     const chip = (k, w, b) => {
       const v = kpiVal(k, w, prevOf(w)), ok = v == null || b == null ? null : kpiHit(k, v, b);
       const c = node('span', 'vg-sc-chip' + (ok == null ? ' vg-sc-none' : ok ? ' vg-sc-ok' : ' vg-sc-bad') + (w === last ? ' vg-sc-solid' : ''), v == null ? '—' : k.fmt(v));
@@ -466,7 +466,7 @@
     const nameCell = (tag, k) => {
       const c = node(tag, 'vg-sc-name'), b = kpiBench(k);
       c.append(node('strong', null, k.label));
-      if (b != null) c.append(node('span', 'vg-sc-goal', 'Benchmark: ' + goalText(k, b)));
+      if (b != null) c.append(node('span', 'vg-sc-goal', goalText(k, b)));
       return c;
     };
     const key = node('p', 'vg-sc-legend');
