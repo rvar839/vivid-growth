@@ -22,6 +22,7 @@
   const MIN_VISITS_TO_RANK = 30; // below this many tracked visits, lever values are noise and are not shown
   const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const ROOMS = { count: 3, open: 9, close: 18, days: [0, 1, 2, 3, 4, 5, 6] }; // treatment rooms and opening hours (9am to 6pm; days 0 = Sunday to 6 = Saturday): the room time that utilization is measured against
+  const UTIL_FOCUS = { dow: 6, suggestion: 'Open up someone on Saturdays consistently, as these are popular rebook times.' }; // while set, Biggest Utilization Opportunities shows this one item only; set to null for the full ranked list
   const GOAL_UTILIZATION = () => goalOf('utilization', 70); // percent of open room time that should be booked; utilization should be above this
   const PROJECTION = { moderate: 10, conservative: 5 }; // percent a week: the two steadier cases drawn beside the current pace on the revenue projection
 
@@ -401,6 +402,12 @@
         const list = rows.filter((r) => r.dow === dow), n = occ(dow);
         return { dow, n, booked: hours(list) / n, visits: d3.sum(list, (r) => +r.visits) / n };
       }).sort((a, b) => a.booked - b.booked || b.n - a.n);
+      if (UTIL_FOCUS) { // one chosen focus for now, with that day's own numbers beside it
+        const d = byDay.find((x) => x.dow === UTIL_FOCUS.dow);
+        if (!d) return [];
+        return [{ rank: 1, kind: 'day', where: DAY_NAMES[d.dow] + 's', open_hours: Math.round((ROOMS.count * dayLen - d.booked) * 10) / 10, of_hours: ROOMS.count * dayLen, unit: 'room-hours open a day',
+          finding: `${one(Math.round(d.visits * 10) / 10, 'visit')} a day on average over the last ${one(d.n, DAY_NAMES[d.dow])}`, suggestion: UTIL_FOCUS.suggestion }];
+      }
       for (const d of byDay.slice(0, 2)) {
         const open = ROOMS.count * dayLen - d.booked;
         out.push({ kind: 'day', where: DAY_NAMES[d.dow] + 's', open_hours: Math.round(open * 10) / 10, of_hours: ROOMS.count * dayLen, unit: 'room-hours open a day',
@@ -2178,6 +2185,10 @@
     if (!today) { el.textContent = ''; return; }
     const from = d3.utcDay.offset(parseMonth(today), -56), start = since && parseMonth(since) > from ? parseMonth(since) : from;
     el.textContent = `From finished days since ${d3.utcFormat('%b %-d')(start)}`;
+  });
+  dash.draw('util-opps-note', (el) => {
+    el.textContent = UTIL_FOCUS ? 'One focus for now. The number is how much room time sits unused on that day.'
+      : 'Ranked by unused time: the emptiest days first, then each provider’s lightest day, then stretches of a day with no visits. Provider schedules are not sent to the dashboard, so a provider’s days are the weekdays they have seen clients on.';
   });
   dash.draw('util-opps', (box) => {
     const s = dash.data('util_opportunities');
