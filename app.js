@@ -20,6 +20,7 @@
   const MUTED = 'var(--cds-chart-muted)';
   const NEW_PATIENTS_AXIS = 30; // the most new patients expected in a month; the chart's scale runs to here, and grows by itself if a month beats it
   const MIN_VISITS_TO_RANK = 30; // below this many tracked visits, lever values are noise and are not shown
+  const PROJECTION = { moderate: 10, conservative: 5 }; // percent a week: the two steadier cases drawn beside the current pace on the revenue projection
 
   // ---------- calculations (readers can open each one in Sources) ----------
 
@@ -283,6 +284,66 @@
         weeks_at_goal: done.filter((w) => +w.revenue >= goal).length,
         weeks: done.length,
       }];
+    },
+  });
+
+  // Where weekly revenue is heading: the typical week-over-week change so far, carried forward from the last finished week.
+  function projection(weekly) {
+    const goal = +(((window.VG_GOALS || {}).weekly || {}).revenue ?? 20000);
+    const done = weekly.filter((w) => !!window.VG_TODAY && w.week_end < window.VG_TODAY);
+    const last = done[done.length - 1];
+    const changes = done.map((w, i) => (i && +done[i - 1].revenue > 0 ? +w.revenue / +done[i - 1].revenue - 1 : null)).filter((c) => c != null);
+    if (!last || !(+last.revenue > 0) || !changes.length) return null;
+    const base = +last.revenue, start = last.report_date || last.week_end;
+    const cases = [
+      { key: 'pace', label: 'Current pace', pct: d3.median(changes) * 100 },
+      { key: 'moderate', label: 'Moderate', pct: PROJECTION.moderate },
+      { key: 'conservative', label: 'Conservative', pct: PROJECTION.conservative },
+    ];
+    // weeks until revenue first reaches t when it grows pct percent every week (fractional), and the same in whole weeks
+    const weeksExact = (t, pct) => (pct > 0 && t > base ? Math.log(t / base) / Math.log(1 + pct / 100) : null);
+    const weeksTo = (t, pct) => { const n = weeksExact(t, pct); return n == null ? null : Math.ceil(n - 1e-9); };
+    const dateIn = (n) => (n == null ? null : d3.utcDay.offset(parseMonth(start), n * 7));
+    const targets = [0.25, 0.5, 0.75, 1].map((q) => goal * q).filter((t) => t > base); // each quarter of the weekly goal still ahead
+    return { goal, base, start, done, changes, cases, weeksExact, weeksTo, dateIn, targets };
+  }
+  dash.calc('rev_projection', {
+    title: 'Revenue growth rate',
+    description: 'The typical week-over-week change in revenue: the median across finished weeks, with the smallest and largest change, beside the two steadier rates the projection also draws.',
+    inputs: ['weekly'],
+    fn: (weekly) => {
+      const p = projection(weekly);
+      if (!p) return [];
+      const rate = (k) => p.cases.find((c) => c.key === k).pct;
+      return [{
+        revenue: Math.round(p.base),
+        typical_pct: Math.round(rate('pace')),
+        low_pct: Math.round(d3.min(p.changes) * 100),
+        high_pct: Math.round(d3.max(p.changes) * 100),
+        changes: p.changes.length,
+        moderate_pct: rate('moderate'),
+        conservative_pct: rate('conservative'),
+        goal: p.goal,
+      }];
+    },
+  });
+  dash.calc('rev_milestones', {
+    title: 'Revenue milestones',
+    description: 'The week each weekly revenue benchmark would be reached if revenue kept growing at the current pace, at the moderate rate and at the conservative rate, compounding from the last finished week.',
+    inputs: ['weekly'],
+    fn: (weekly) => {
+      const p = projection(weekly);
+      if (!p) return [];
+      const iso = d3.utcFormat('%Y-%m-%d');
+      return p.targets.map((t) => {
+        const row = { weekly_revenue: t };
+        for (const c of p.cases) {
+          const n = p.weeksTo(t, c.pct);
+          row[c.key + '_weeks'] = n;
+          row[c.key + '_week_reported'] = n == null ? null : iso(p.dateIn(n));
+        }
+        return row;
+      });
     },
   });
 
@@ -997,41 +1058,84 @@
       tip: (r) => [r.item, `${r.type}`, `Revenue: ${money(+r.revenue)}`, `Sold: ${int(+r.units)}`],
     });
   });
-  dash.draw('chart-week-revenue', (el) => {
-    const d = rowsOf(el, ['rev_weeks', 'rev_headline']); if (!d) return;
-    const rows = d[0], goal = d[1][0] ? d[1][0].goal : 20000;
-    const f = frame(el, 300);
-    const y = d3.scaleLinear().domain([0, Math.max(goal * 1.15, d3.max(rows, (r) => r.revenue) * 1.12)]).nice(4);
-    const ml = widest(f.svg, y.ticks(4).map(thousands)) + 12, top = 16, base = f.h - 44;
-    y.range([base, top]);
-    const x = d3.scaleBand().domain(rows.map((r) => r.report_date)).range([ml, f.w - 4]).padding(0.3);
-    yGrid(f, y, ml, f.w - 4, thousands);
-    f.svg.append('line').attr('x1', ml).attr('x2', f.w - 4).attr('y1', y(goal)).attr('y2', y(goal))
-      .style('stroke', 'var(--color-ok)').style('stroke-dasharray', '5 4').style('stroke-width', 1.5);
-    const g = f.svg.append('g').selectAll('g').data(rows).join('g');
-    g.append('rect').attr('x', (r) => x(r.report_date)).attr('width', x.bandwidth()).attr('rx', 3)
-      .attr('y', (r) => y(r.revenue)).attr('height', (r) => Math.max(1, base - y(r.revenue)))
-      .style('fill', (r) => (r.revenue >= goal ? 'var(--color-ok)' : dash.colors[0])).style('opacity', (r) => (r.done ? 1 : 0.45));
-    f.svg.append('text').attr('class', 'vg-tick').attr('x', ml + 6).attr('y', y(goal) - 6).style('fill', 'var(--color-ok)')
-      .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').style('stroke-width', 4).style('stroke-linejoin', 'round').text(`Goal ${money(goal)}`);
-    const roomy = x.bandwidth() >= 30;
-    if (roomy) {
-      g.append('text').attr('class', 'vg-label').attr('text-anchor', 'middle').attr('x', (r) => x(r.report_date) + x.bandwidth() / 2)
-        .attr('y', (r) => y(r.revenue) - 6).text((r) => '$' + d3.format(',.1f')(r.revenue / 1000) + 'k');
+  dash.draw('chart-rev-projection', (el) => {
+    const d = rowsOf(el, ['weekly']); if (!d) return;
+    const p = projection(d[0]);
+    if (!p) { el.textContent = 'The projection appears once two full weeks are reported.'; return; }
+    const { goal, base, start, done, cases, weeksExact, weeksTo, dateIn, targets } = p;
+    const narrow = el.clientWidth < 560;
+    const f = frame(el, narrow ? 300 : 340), brand = dash.colors[0], ok = 'var(--color-ok)';
+    el.closest('.vg-card').style.setProperty('--road-brand', brand);
+    const day = d3.utcFormat('%b %-d'), fullDay = d3.utcFormat('%b %-d, %Y');
+    const halo = (t) => t.style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').style('stroke-width', 4).style('stroke-linejoin', 'round');
+    const live = cases.filter((c) => c.pct > 0);
+    // the chart runs until the slowest case reaches the goal, and never past a year and a half
+    const reach = weeksTo(goal, d3.min(live, (c) => c.pct));
+    const horizon = Math.min(78, (reach == null ? 26 : reach) + 3);
+    const yMax = Math.max(goal, base) * 1.1;
+    const y = d3.scaleLinear().domain([0, yMax]);
+    const ml = widest(f.svg, y.ticks(4).map(thousands)) + 12, mr = narrow ? 10 : 24, top = 16, floor = f.h - 30;
+    y.range([floor, top]);
+    const x = d3.scaleLinear().domain([-(done.length - 1) - 0.7, horizon]).range([ml, f.w - mr]);
+    yGrid(f, y, ml, f.w - mr, thousands);
+    f.svg.append('line').attr('x1', ml).attr('x2', f.w - mr).attr('y1', y(goal)).attr('y2', y(goal))
+      .style('stroke', ok).style('stroke-dasharray', '5 4').style('stroke-width', 1.5);
+    halo(f.svg.append('text').attr('class', 'vg-tick').attr('x', ml + 6).attr('y', y(goal) - 6).style('fill', ok).text(`Goal ${money(goal)}`));
+    // each case as a curve from last week's revenue, stopped where it leaves the top of the chart
+    const value = (c, w) => base * Math.pow(1 + c.pct / 100, w);
+    for (const c of live) {
+      c.end = Math.min(horizon, weeksExact(yMax, c.pct) ?? horizon);
+      c.pts = d3.range(0, c.end, 0.5).concat(c.end).map((w) => [x(w), y(Math.min(yMax, value(c, w)))]);
     }
-    const step = tickStep(f.w, rows.length);
-    const ticked = rows.filter((r, i) => (rows.length - 1 - i) % step === 0);
-    const tick = f.svg.append('g').selectAll('g').data(ticked).join('g')
-      .attr('transform', (r) => `translate(${x(r.report_date) + x.bandwidth() / 2},${base})`);
-    tick.append('text').attr('class', 'vg-tick').attr('text-anchor', 'middle').attr('y', 16).text((r) => (r.done ? weekDay(r.report_date) : 'This week'));
-    // week-over-week change under each finished week
-    tick.filter((r) => r.done && r.growth_pct != null).append('text').attr('class', 'vg-label').attr('text-anchor', 'middle').attr('y', 32)
-      .style('fill', (r) => (r.growth_pct >= 0 ? 'var(--color-ok)' : 'var(--color-bad)'))
-      .text((r) => (r.growth_pct > 0 ? '+' : r.growth_pct < 0 ? '−' : '') + int(Math.abs(r.growth_pct)) + '%');
-    hover(g.append('rect').attr('x', (r) => x(r.report_date) - x.step() * 0.15).attr('width', x.step())
-      .attr('y', top).attr('height', base - top).style('fill', 'transparent'), f,
-      (r) => [r.done ? `Week reported ${weekDay(r.report_date)}` : 'This week so far', `Revenue: ${money(r.revenue)}`,
-        ...(r.growth_pct != null ? [`Week over week: ${r.growth_pct > 0 ? '+' : ''}${r.growth_pct}%`] : []), `Goal: ${money(goal)}`]);
+    const byPace = [...live].sort((a, b) => b.pct - a.pct), fastest = byPace[0], slowest = byPace[byPace.length - 1];
+    if (fastest !== slowest) {
+      f.svg.append('path').attr('d', 'M' + [...fastest.pts, [x(slowest.end), y(yMax)], ...[...slowest.pts].reverse()].map((q) => q.join(' ')).join('L') + 'Z')
+        .style('fill', brand).style('opacity', 0.09);
+    }
+    const stroke = { pace: [2.75, null, 1], moderate: [2, '7 6', 0.65], conservative: [2, '1 5', 1] };
+    for (const c of [...live].reverse()) {
+      const [sw, dash_, op] = stroke[c.key];
+      f.svg.append('path').attr('d', d3.line()(c.pts)).attr('fill', 'none').style('stroke', brand).style('stroke-width', sw)
+        .style('stroke-dasharray', dash_).style('stroke-linecap', 'round').style('opacity', op);
+    }
+    // the finished weeks, as bars at the left
+    const weeks = done.map((w, i) => ({ w, i: i - (done.length - 1), prev: i ? +done[i - 1].revenue : 0 }));
+    const step = x(1) - x(0), bw = Math.max(3, Math.min(14, step * 0.66));
+    f.svg.append('g').selectAll('rect').data(weeks).join('rect').attr('x', (r) => x(r.i) - bw / 2).attr('width', bw).attr('rx', Math.min(3, bw / 3))
+      .attr('y', (r) => y(+r.w.revenue)).attr('height', (r) => Math.max(1, floor - y(+r.w.revenue)))
+      .style('fill', (r) => (+r.w.revenue >= goal ? ok : brand));
+    // months along the bottom, the year under the first one and each January
+    const t0 = parseMonth(start), weekOf = (dt) => (dt - t0) / 6048e5;
+    const every = narrow ? 3 : f.w < 800 ? 2 : 1;
+    const months = d3.utcMonth.range(d3.utcMonth.ceil(t0), d3.utcDay.offset(t0, horizon * 7 + 1))
+      .filter((m) => x(weekOf(m)) - x(0) >= 44 && x(weekOf(m)) <= f.w - mr - 4).filter((m, i) => i % every === 0);
+    f.svg.append('g').selectAll('text').data(months).join('text').attr('class', 'vg-tick').attr('text-anchor', 'middle').attr('y', floor + 16)
+      .attr('x', (m) => x(weekOf(m))).text((m, i) => mon(m) + (i === 0 || m.getUTCMonth() === 0 ? ' ' + m.getUTCFullYear() : ''));
+    f.svg.append('text').attr('class', 'vg-tick').attr('text-anchor', 'end').attr('y', floor + 16).attr('x', x(0) + bw / 2 + 2).text(weekDay(start));
+    // a dot where each benchmark is reached: filled at the current pace, open in the conservative case
+    const marks = (key) => { const c = live.find((k) => k.key === key); return !c ? [] : targets.map((t) => ({ t, at: weeksExact(t, c.pct), on: dateIn(weeksTo(t, c.pct)) })).filter((m) => m.at <= horizon); };
+    const slow = marks('conservative'), fast = marks('pace');
+    f.svg.append('g').selectAll('circle').data(slow).join('circle').attr('r', 4.5).attr('cx', (m) => x(m.at)).attr('cy', (m) => y(m.t))
+      .style('fill', 'var(--color-panel)').style('stroke', brand).style('stroke-width', 2);
+    if (!narrow) halo(f.svg.append('g').selectAll('text').data(slow).join('text').attr('class', 'vg-tick').attr('x', (m) => x(m.at) + 9).attr('y', (m) => y(m.t)).attr('dy', '0.32em').text((m) => day(m.on)));
+    f.svg.append('g').selectAll('circle').data(fast).join('circle').attr('r', 5.5).attr('cx', (m) => x(m.at)).attr('cy', (m) => y(m.t))
+      .style('fill', brand).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+    // the labels sit left of their dots, clear of the curves, unless any of them would run into the axis or the goal's own label
+    const labelOf = (m) => `${thousands(m.t)} · ${day(m.on)}`, room = widest(f.svg, fast.map(labelOf), 'vg-label') + 10;
+    const goalText = ml + 6 + widest(f.svg, [`Goal ${money(goal)}`]) + 8;
+    const left = fast.every((m) => x(m.at) - room >= (m.t === goal ? goalText : ml));
+    halo(f.svg.append('g').selectAll('text').data(fast).join('text').attr('class', 'vg-label').attr('dy', '0.32em').attr('y', (m) => y(m.t))
+      .attr('text-anchor', left ? 'end' : 'start').attr('x', (m) => x(m.at) + (left ? -10 : 10)).text(labelOf));
+    // hover a benchmark's line for all three dates, or a bar for that week
+    const when = (t, c) => { const n = weeksTo(t, c.pct); return `${c.label} (${d3.format('.0f')(c.pct)}% a week): ${n == null ? 'not reached' : `${fullDay(dateIn(n))}, in ${int(n)} ${n === 1 ? 'week' : 'weeks'}`}`; };
+    hover(f.svg.append('g').selectAll('rect').data(targets).join('rect').attr('x', ml).attr('width', f.w - mr - ml)
+      .attr('y', (t) => y(t) - 14).attr('height', 28).style('fill', 'transparent'), f,
+      (t) => [`${money(t)} a week`, ...cases.map((c) => when(t, c))]);
+    hover(f.svg.append('g').selectAll('rect').data(weeks).join('rect').attr('x', (r) => x(r.i) - step / 2).attr('width', step)
+      .attr('y', y(Math.min(yMax, d3.max(weeks, (r) => +r.w.revenue) * 1.5))).attr('height', (r, i, n) => floor - +d3.select(n[i]).attr('y')).style('fill', 'transparent'), f,
+      (r) => { const g = r.prev > 0 ? Math.round((+r.w.revenue / r.prev - 1) * 100) : null;
+        return [`Week reported ${weekDay(r.w.report_date || r.w.week_end)}`, `Revenue: ${money(+r.w.revenue)}`,
+          ...(g != null ? [`Week over week: ${g > 0 ? '+' : ''}${g}%`] : []), `Goal: ${money(goal)}`]; });
   });
   dash.draw('chart-sources', (el) => {
     const d = rowsOf(el, ['sources']); if (!d) return;
