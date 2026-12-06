@@ -448,7 +448,7 @@
     const all = s.status === 'ok' ? s.data : [];
     if (!all.length) { el.textContent = s.status === 'ok' ? 'No weeks to show yet' : '—'; return; }
     const narrow = el.clientWidth < 640;
-    const done = all.filter(weekDone).slice(narrow ? -4 : -5);
+    const done = all.filter(weekDone).slice(-3); // last week plus the two before it
     const last = done[done.length - 1], earlier = done.slice(0, -1), now = all.find((w) => !weekDone(w));
     const prevOf = (w) => all[all.indexOf(w) - 1];
     const day = (w) => weekDay(w.report_date || w.week_end);
