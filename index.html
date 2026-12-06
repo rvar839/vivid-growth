@@ -243,6 +243,15 @@
   .vg-wk .vg-now { background: var(--color-bg); }
   .vg-wk thead th.vg-now { color: var(--color-fg); }
   .vg-wk-note { margin-top: var(--cds-gap-sm); }
+  /* Members page: the road from the plan's first month to its last */
+  .vg-road-tiles { margin: var(--cds-gap-sm) 0 var(--cds-gap-md); }
+  .vg-road-tiles .vg-tile b { font-size: 22px; font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+  .vg-road-chart { min-height: 340px; }
+  .vg-road-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: var(--cds-gap-sm); }
+  .vg-road-key span { white-space: nowrap; }
+  .vg-road-k { display: inline-block; width: 26px; height: 0; vertical-align: middle; margin-right: 6px; border-top: 2px dashed var(--color-ok); }
+  .vg-road-k-actual { border-top: 2.5px solid var(--road-brand, #5b47d6); }
+  .vg-road-k-pace { border-top: 2px dotted var(--color-fg-muted); }
   /* Scorecard weekly table: the goal is a gold chip under each metric; every week's result is a green, red or grey chip */
   .vg-sc { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   .vg-sc th, .vg-sc td { padding: 12px var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); text-align: center; white-space: nowrap; vertical-align: middle; font-weight: 400; }
@@ -665,20 +674,13 @@
     <header class="vg-page-head">
       <h2 class="vg-title">Members</h2>
       <p class="vg-meta"><span data-draw="fig" data-source="kpis" data-field="month_label" data-row="0" data-fmt="text">—</span><span class="vg-since" hidden></span></p>
-      <p class="vg-lede" data-draw="member-goal-line"></p>
+      <p class="vg-lede" data-draw="member-plan-line"></p>
     </header>
-    <div class="vg-cards">
-      <div class="vg-card" id="mem-active">
-        <p class="vg-k">Active members</p>
-        <p class="vg-big"><span data-draw="fig" data-source="kpis" data-field="members" data-row="0">—</span> <small>of <span data-draw="goal" data-goal="members">—</span></small></p>
-        <p class="vg-note"><span class="vg-need-members"><span data-draw="fig" data-source="kpis" data-field="members_to_goal" data-row="0">—</span> to go</span></p>
-      </div>
-    </div>
     <div class="vg-card" id="card-chart-members">
-      <h3 class="vg-h3">Road to <span data-draw="goal" data-goal="members">—</span></h3>
-      <div class="vg-chart" id="chart-members" data-draw="chart-members" data-source="monthly" data-label="Active members at the end of each month, against a goal line of new members a month, with the next three months left empty">—</div>
-      <p class="vg-pace" data-draw="member-pace-note" data-source="monthly"></p>
-      <p class="vg-pace" data-draw="fig" data-source="pace" data-field="sentence" data-row="0" data-fmt="text">—</p>
+      <div class="vg-row"><h3 class="vg-h3">Road to <span data-draw="member-plan-end">—</span> members</h3><p class="vg-meta" data-draw="member-plan-span"></p></div>
+      <div class="vg-tiles vg-road-tiles" data-draw="member-tiles" data-source="monthly"></div>
+      <div class="vg-chart vg-road-chart" id="chart-members" data-draw="chart-member-plan" data-source="monthly" data-label="Active members each month against the plan line of new members a month, with the plan target every three months and where today's pace would end up">—</div>
+      <p class="vg-note vg-road-key"><span><i class="vg-road-k vg-road-k-plan"></i>plan, with targets along the way</span><span><i class="vg-road-k vg-road-k-actual"></i>actual members, added each month</span><span><i class="vg-road-k vg-road-k-pace"></i>where today's pace ends up</span></p>
     </div>
   </section>
 
@@ -957,7 +959,7 @@
 </div></div>
 <script src="d3.min.js"></script>
 <script src="shim.js?v=202612011640"></script>
-<script src="app.js?v=202612052330"></script>
+<script src="app.js?v=202612052345"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>

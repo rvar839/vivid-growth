@@ -861,6 +861,95 @@
     const d = rowsOf(el, ['trend']); if (!d) return;
     lineChart(el, d[0], { key: 'conv_pct', name: 'Joined a membership or package', fmt: (v) => d3.format('.0f')(v) + '%', goal: GOAL_CONV() });
   });
+  // ---------- Members page: the road from the plan's first month to its last ----------
+  // The plan is fixed: it starts from the member count in its first month and adds the same number every month.
+  // A saved plan (goals.members.plan) wins over these defaults.
+  function memberPlan() {
+    const g = ((window.VG_GOALS || {}).members || {}).plan || {};
+    const start = g.start_month || '2026-12-01', count = g.start_count != null ? +g.start_count : 7;
+    const per = g.per_month != null ? +g.per_month : 4, n = g.months != null ? +g.months : 24;
+    const months = d3.range(n + 1).map((i) => { const d = parseMonth(start); d.setUTCMonth(d.getUTCMonth() + i); return d3.utcFormat('%Y-%m-%d')(d); });
+    return { months, per, target: months.map((m, i) => count + per * i) };
+  }
+  // what has actually happened so far, and the pace of the last six months carried forward
+  function memberPlanState(known) {
+    const plan = memberPlan(), all = memberRoadRows(known).actual;
+    const actual = all.filter((r) => plan.months.includes(r.month));
+    const last = actual[actual.length - 1] || null, li = last ? plan.months.indexOf(last.month) : -1;
+    const ai = last ? all.indexOf(last) : -1, back = all[Math.max(0, ai - 6)];
+    const pace = last && ai > 0 ? (+last.active_members - +back.active_members) / (ai - Math.max(0, ai - 6)) : null;
+    const end = plan.months.length - 1;
+    return { plan, actual, last, li, pace, end, paceEnd: pace == null ? null : Math.round(+last.active_members + pace * (end - li)) };
+  }
+  const memberKnown = (el) => { const d = rowsOf(el, ['monthly']); return d ? d[0].filter((r) => r.active_members != null) : null; };
+  const paceWords = (p) => `about ${p >= 0 ? '+' : '−'}${Math.abs(p) < 10 ? d3.format('.1f')(Math.abs(p)).replace(/\.0$/, '') : int(Math.abs(p))} a month`;
+  dash.draw('member-plan-end', (el) => { const p = memberPlan(); el.textContent = int(Math.round(p.target[p.target.length - 1] / 50) * 50 || p.target[p.target.length - 1]); });
+  dash.draw('member-plan-span', (el) => { const p = memberPlan(); el.textContent = `${monthYear(parseMonth(p.months[0]))} to ${monthYear(parseMonth(p.months[p.months.length - 1]))} · plan: ${int(p.per)} new members a month`; });
+  dash.draw('member-plan-line', (el) => { const p = memberPlan(); el.textContent = `Plan: ${int(p.per)} new members a month, from ${int(p.target[0])} in ${monthYear(parseMonth(p.months[0]))} to ${int(p.target[p.target.length - 1])} in ${monthYear(parseMonth(p.months[p.months.length - 1]))}.`; });
+  dash.draw('member-tiles', (el) => {
+    const known = memberKnown(el); if (!known) return;
+    const st = memberPlanState(known), { plan, last, li, end } = st;
+    if (!last) { el.replaceChildren(); return; }
+    const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const tile = (k, v, sub) => { const t = node('div', 'vg-tile'); t.append(node('span', 'vg-k', k), node('b', null, v)); if (sub) t.append(node('span', 'vg-k', sub)); return t; };
+    const now = +last.active_members, gap = Math.round(plan.target[li] - now);
+    const next = Math.min(end, Math.max(1, li + (gap <= 0 ? 1 : 0))); // the month the team is working towards
+    el.replaceChildren(
+      tile('Members today', int(now), li === 0 ? 'The plan starts here' : gap > 0 ? `${int(gap)} behind the plan for ${d3.utcFormat('%B')(parseMonth(last.month))}` : gap < 0 ? `${int(-gap)} ahead of the plan` : 'On plan'),
+      tile(`Target for end of ${d3.utcFormat('%B')(parseMonth(plan.months[next]))}`, int(plan.target[next]), plan.target[next] > now ? `${int(plan.target[next] - now)} more to get there` : 'Already there'),
+      tile(`Target for ${d3.utcFormat('%b %Y')(parseMonth(plan.months[end]))}`, int(plan.target[end]), `+${int(plan.per)} a month for ${end} months`));
+  });
+  dash.draw('chart-member-plan', (el) => {
+    const known = memberKnown(el); if (!known) return;
+    const st = memberPlanState(known), { plan, actual, last, li, end, pace, paceEnd } = st;
+    if (!last) { el.textContent = 'The member count appears once the plan’s first month is reported.'; return; }
+    const f = frame(el, 340), months = plan.months, brand = dash.colors[0], ok = 'var(--color-ok)';
+    el.closest('.vg-card').style.setProperty('--road-brand', brand);
+    const narrow = f.w < 560, every = narrow ? 6 : 3;
+    const planText = `Plan: ${int(plan.target[end])}`, paceText = paceEnd == null ? '' : `Today’s pace: ${int(paceEnd)}`, paceSub = pace == null ? '' : paceWords(pace);
+    const y = d3.scaleLinear().domain([0, Math.max(plan.target[end], d3.max(actual, (r) => +r.active_members) || 0) * 1.12]).nice(4);
+    const ml = widest(f.svg, y.ticks(4).map(int)) + 12, mr = narrow ? 14 : Math.max(widest(f.svg, [planText, paceText], 'vg-label'), widest(f.svg, [`+${int(plan.per)} a month`, paceSub])) + 14, top = 26, base = f.h - 40;
+    y.range([base, top]);
+    const x = d3.scalePoint().domain(months).range([ml + 8, f.w - mr]);
+    const halo = (t) => t.style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').style('stroke-width', 4).style('stroke-linejoin', 'round');
+    yGrid(f, y, ml, f.w - mr, int);
+    // month names every three (six on a phone) months, with the year under the first month, each January and the last month
+    const ticks = months.filter((m, i) => i % (narrow ? 12 : every) === 0);
+    f.svg.append('g').selectAll('text').data(ticks).join('text').attr('class', 'vg-tick').attr('y', base + 16).attr('x', (m) => x(m))
+      .attr('text-anchor', (m) => (m === months[0] ? 'start' : m === months[end] ? 'end' : 'middle'))
+      .text((m) => mon(parseMonth(m)) + (m === months[0] || m === months[end] || m.slice(5, 7) === '12' ? ' ' + m.slice(0, 4) : ''));
+    // today's pace carried forward: dotted grey from the latest count
+    if (paceEnd != null && li < end) f.svg.append('line').attr('x1', x(last.month)).attr('y1', y(+last.active_members)).attr('x2', x(months[end])).attr('y2', y(Math.max(0, paceEnd)))
+      .style('stroke', 'var(--color-fg-muted)').style('stroke-width', 2).style('stroke-dasharray', '2 4');
+    // the plan: dashed green, with its target printed every three months
+    f.svg.append('line').attr('x1', x(months[0])).attr('y1', y(plan.target[0])).attr('x2', x(months[end])).attr('y2', y(plan.target[end])).style('stroke', ok).style('stroke-width', 2).style('stroke-dasharray', '6 4');
+    const marks = months.map((m, i) => ({ m, i })).filter((d) => d.i % every === 0 && d.i > 0 && d.i < end);
+    f.svg.append('g').selectAll('circle').data(marks).join('circle').attr('r', 4.5).attr('cx', (d) => x(d.m)).attr('cy', (d) => y(plan.target[d.i])).style('fill', 'var(--color-panel)').style('stroke', ok).style('stroke-width', 2);
+    halo(f.svg.append('g').selectAll('text').data(marks).join('text').attr('class', 'vg-label').attr('text-anchor', 'middle').attr('x', (d) => x(d.m)).attr('y', (d) => y(plan.target[d.i]) - 11).text((d) => int(plan.target[d.i])));
+    f.svg.append('circle').attr('r', 5.5).attr('cx', x(months[end])).attr('cy', y(plan.target[end])).style('fill', ok).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+    // end labels sit to the right of the chart, or above the line ends on a phone where there is no room beside it
+    const lx = narrow ? x(months[end]) : x(months[end]) + 10, py = y(plan.target[end]), anchor = narrow ? 'end' : 'start';
+    halo(f.svg.append('text').attr('class', 'vg-label').attr('text-anchor', anchor).attr('x', lx).attr('y', narrow ? py - 12 : py).attr('dy', narrow ? 0 : '0.32em').text(planText));
+    if (!narrow) f.svg.append('text').attr('class', 'vg-tick').attr('x', lx).attr('y', py + 17).attr('dy', '0.32em').text(`+${int(plan.per)} a month`);
+    if (paceEnd != null && li < end) {
+      const ey = y(Math.max(0, paceEnd)), qy = narrow ? Math.max(ey - 10, py + 22) : Math.max(ey, py + 40); // kept clear of the plan label when the two land close together
+      halo(f.svg.append('text').attr('class', 'vg-label').attr('text-anchor', anchor).attr('x', lx).attr('y', qy).attr('dy', narrow ? 0 : '0.32em').text(paceText));
+      if (!narrow) f.svg.append('text').attr('class', 'vg-tick').attr('x', lx).attr('y', qy + 17).attr('dy', '0.32em').text(paceSub);
+    }
+    // actual members: solid line and a dot for every month reported
+    f.svg.append('path').datum(actual).attr('fill', 'none').style('stroke', brand).style('stroke-width', 2.5).attr('d', d3.line().x((r) => x(r.month)).y((r) => y(+r.active_members)));
+    f.svg.append('g').selectAll('circle').data(actual).join('circle').attr('r', (r) => (r === last ? 5.5 : 4)).attr('cx', (r) => x(r.month)).attr('cy', (r) => y(+r.active_members)).style('fill', brand).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+    const above = +last.active_members > plan.target[li] || li > end - 3;
+    halo(f.svg.append('text').attr('class', 'vg-label').attr('x', x(last.month) + (li > end - 3 ? -8 : 10)).attr('text-anchor', li > end - 3 ? 'end' : 'start')
+      .attr('y', y(+last.active_members) + (above ? -14 : 18)).text(`Today: ${int(+last.active_members)} members`));
+    const half = x.step() / 2;
+    hover(f.svg.append('g').selectAll('rect').data(months).join('rect').attr('x', (m) => x(m) - half).attr('width', x.step()).attr('y', top - 8).attr('height', base - top + 8).style('fill', 'transparent'), f, (m) => {
+      const i = months.indexOf(m), r = actual.find((a) => a.month === m), want = plan.target[i];
+      if (!r) return [monthYear(parseMonth(m)), `Plan target: ${int(want)}`, 'Not reported yet'];
+      const d = Math.round(want - +r.active_members);
+      return [monthYear(parseMonth(m)), `Active members: ${int(+r.active_members)}`, `Plan target: ${int(want)}`, i === 0 ? 'The plan starts here' : d > 0 ? `${int(d)} behind plan` : d < 0 ? `${int(-d)} ahead of plan` : 'On plan'];
+    });
+  });
   dash.draw('chart-members', (el) => {
     const d = rowsOf(el, ['monthly']); if (!d) return;
     const known = d[0].filter((r) => r.active_members != null);
