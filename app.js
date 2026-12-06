@@ -1137,6 +1137,42 @@
         return [`Week reported ${weekDay(r.w.report_date || r.w.week_end)}`, `Revenue: ${money(+r.w.revenue)}`,
           ...(g != null ? [`Week over week: ${g > 0 ? '+' : ''}${g}%`] : []), `Goal: ${money(goal)}`]; });
   });
+  dash.draw('chart-week-revenue', (el) => {
+    const d = rowsOf(el, ['rev_weeks', 'rev_headline']); if (!d) return;
+    const rows = d[0], goal = d[1][0] ? d[1][0].goal : 20000;
+    const f = frame(el, 300);
+    const y = d3.scaleLinear().domain([0, Math.max(goal * 1.15, d3.max(rows, (r) => r.revenue) * 1.12)]).nice(4);
+    const ml = widest(f.svg, y.ticks(4).map(thousands)) + 12, top = 16, base = f.h - 44;
+    y.range([base, top]);
+    const x = d3.scaleBand().domain(rows.map((r) => r.report_date)).range([ml, f.w - 4]).padding(0.3);
+    yGrid(f, y, ml, f.w - 4, thousands);
+    f.svg.append('line').attr('x1', ml).attr('x2', f.w - 4).attr('y1', y(goal)).attr('y2', y(goal))
+      .style('stroke', 'var(--color-ok)').style('stroke-dasharray', '5 4').style('stroke-width', 1.5);
+    const g = f.svg.append('g').selectAll('g').data(rows).join('g');
+    g.append('rect').attr('x', (r) => x(r.report_date)).attr('width', x.bandwidth()).attr('rx', 3)
+      .attr('y', (r) => y(r.revenue)).attr('height', (r) => Math.max(1, base - y(r.revenue)))
+      .style('fill', (r) => (r.revenue >= goal ? 'var(--color-ok)' : dash.colors[0])).style('opacity', (r) => (r.done ? 1 : 0.45));
+    f.svg.append('text').attr('class', 'vg-tick').attr('x', ml + 6).attr('y', y(goal) - 6).style('fill', 'var(--color-ok)')
+      .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').style('stroke-width', 4).style('stroke-linejoin', 'round').text(`Goal ${money(goal)}`);
+    const roomy = x.bandwidth() >= 30;
+    if (roomy) {
+      g.append('text').attr('class', 'vg-label').attr('text-anchor', 'middle').attr('x', (r) => x(r.report_date) + x.bandwidth() / 2)
+        .attr('y', (r) => y(r.revenue) - 6).text((r) => '$' + d3.format(',.1f')(r.revenue / 1000) + 'k');
+    }
+    const step = tickStep(f.w, rows.length);
+    const ticked = rows.filter((r, i) => (rows.length - 1 - i) % step === 0);
+    const tick = f.svg.append('g').selectAll('g').data(ticked).join('g')
+      .attr('transform', (r) => `translate(${x(r.report_date) + x.bandwidth() / 2},${base})`);
+    tick.append('text').attr('class', 'vg-tick').attr('text-anchor', 'middle').attr('y', 16).text((r) => (r.done ? weekDay(r.report_date) : 'This week'));
+    // week-over-week change under each finished week
+    tick.filter((r) => r.done && r.growth_pct != null).append('text').attr('class', 'vg-label').attr('text-anchor', 'middle').attr('y', 32)
+      .style('fill', (r) => (r.growth_pct >= 0 ? 'var(--color-ok)' : 'var(--color-bad)'))
+      .text((r) => (r.growth_pct > 0 ? '+' : r.growth_pct < 0 ? '−' : '') + int(Math.abs(r.growth_pct)) + '%');
+    hover(g.append('rect').attr('x', (r) => x(r.report_date) - x.step() * 0.15).attr('width', x.step())
+      .attr('y', top).attr('height', base - top).style('fill', 'transparent'), f,
+      (r) => [r.done ? `Week reported ${weekDay(r.report_date)}` : 'This week so far', `Revenue: ${money(r.revenue)}`,
+        ...(r.growth_pct != null ? [`Week over week: ${r.growth_pct > 0 ? '+' : ''}${r.growth_pct}%`] : []), `Goal: ${money(goal)}`]);
+  });
   dash.draw('chart-sources', (el) => {
     const d = rowsOf(el, ['sources']); if (!d) return;
     hBars(el, d[0].slice(0, 8), {
