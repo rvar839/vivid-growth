@@ -243,53 +243,44 @@
   .vg-wk .vg-now { background: var(--color-bg); }
   .vg-wk thead th.vg-now { color: var(--color-fg); }
   .vg-wk-note { margin-top: var(--cds-gap-sm); }
-  /* Scorecard rows: metric and target, last week's result, the trend, then the week in progress */
-  .vg-sc { display: grid; font-variant-numeric: tabular-nums; }
-  .vg-sc-row { display: grid; grid-template-columns: minmax(170px, 1.25fr) minmax(150px, .9fr) minmax(280px, 1.9fr) minmax(120px, .7fr); gap: var(--cds-gap-lg); align-items: center;
-    padding: 14px 0 14px 14px; border-bottom: 1px solid var(--color-border-line); box-shadow: inset 3px 0 0 var(--color-border-line); }
-  .vg-sc-row:last-child { border-bottom: 0; }
-  .vg-sc-row.vg-sc-hit { box-shadow: inset 3px 0 0 var(--color-ok); }
-  .vg-sc-row.vg-sc-miss { box-shadow: inset 3px 0 0 var(--color-bad); }
-  .vg-sc-head { padding-top: 0; padding-bottom: 8px; box-shadow: none; align-items: end; color: var(--color-fg-muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: var(--cds-font-weight-medium); }
-  .vg-sc-trendhead { display: grid; gap: 4px; }
-  .vg-sc-trendhead .vg-sc-slots span { text-align: center; letter-spacing: 0; font-weight: 400; font-size: var(--cds-font-size-caption); text-transform: none; }
-  .vg-sc-trendhead .vg-sc-slots .vg-sc-latest { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
-  .vg-sc-name { display: grid; gap: 3px; min-width: 0; }
-  .vg-sc-name strong { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); line-height: 1.25; }
-  .vg-sc-target { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .vg-sc-target i { font-style: normal; text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; font-weight: var(--cds-font-weight-medium); color: var(--color-gold-ink); background: color-mix(in srgb, var(--color-gold) 16%, transparent); padding: 1px 6px; border-radius: 4px; margin-right: 2px; }
-  .vg-sc-last, .vg-sc-now { display: grid; gap: 2px; justify-items: start; }
+  /* Scorecard weekly table: metric, goal, earlier weeks, last week with its verdict, then the week in progress */
+  .vg-sc { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  .vg-sc th, .vg-sc td { padding: 14px var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; vertical-align: middle; }
+  .vg-sc tbody tr:last-child > * { border-bottom: 0; }
+  .vg-sc th:first-child, .vg-sc td:first-child, .vg-sc th:nth-child(2), .vg-sc td:nth-child(2) { text-align: left; }
+  .vg-sc th:first-child { padding-left: 0; }
+  .vg-sc thead th { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-weight: 400; }
+  .vg-sc-group th { border-bottom: 0; padding-bottom: 0; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: var(--cds-font-weight-medium); }
+  .vg-sc-cols th { padding-top: 4px; }
+  .vg-sc thead th.vg-sc-earlier { text-align: center; }
+  .vg-sc thead th.vg-sc-lastcol { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .vg-sc th.vg-sc-name { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); white-space: normal; min-width: 150px; }
+  .vg-sc td.vg-sc-goal { color: var(--color-fg-muted); }
+  .vg-sc-past { color: var(--color-fg-muted); }
+  .vg-sc-past.vg-sc-ok, b.vg-sc-ok { color: var(--color-ok); }
+  .vg-sc-past.vg-sc-bad, b.vg-sc-bad { color: var(--color-bad); }
+  .vg-sc-past.vg-sc-ok { font-weight: var(--cds-font-weight-medium); }
+  .vg-sc-tick { font-style: normal; margin-left: 3px; font-size: .85em; }
+  .vg-sc .vg-sc-lastcol { background: var(--color-bg); text-align: left; padding-left: var(--cds-pad-lg); }
   .vg-sc-big { display: flex; align-items: center; gap: 10px; }
-  .vg-sc-big b { font-size: 28px; line-height: 1.1; font-weight: var(--cds-font-weight-medium); letter-spacing: -.01em; }
+  .vg-sc-big b { font-size: 26px; line-height: 1.1; font-weight: var(--cds-font-weight-medium); letter-spacing: -.01em; }
   .vg-sc-pill { font-size: 11.5px; font-weight: var(--cds-font-weight-medium); padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
-  .vg-sc-hit .vg-sc-pill { color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 13%, transparent); }
-  .vg-sc-miss .vg-sc-pill { color: var(--color-bad); background: color-mix(in srgb, var(--color-bad) 11%, transparent); }
-  .vg-sc-hit .vg-sc-big b { color: var(--color-ok); }
-  .vg-sc-miss .vg-sc-big b { color: var(--color-bad); }
-  .vg-sc-gap, .vg-sc-cap { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .vg-sc-cap { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; font-weight: var(--cds-font-weight-medium); }
-  .vg-sc-slots { display: grid; gap: 6px; position: relative; }
-  .vg-sc-slot { display: grid; gap: 3px; justify-items: center; min-width: 0; }
-  .vg-sc-num { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); white-space: nowrap; }
-  .vg-sc-slot.vg-sc-latest .vg-sc-num { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
-  .vg-sc-track { height: 34px; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--color-border-line); }
-  .vg-sc-bar { width: min(70%, 34px); border-radius: 3px 3px 0 0; background: var(--cds-chart-muted); }
-  .vg-sc-ok .vg-sc-bar { background: var(--color-ok); }
-  .vg-sc-bad .vg-sc-bar { background: color-mix(in srgb, var(--color-bad) 55%, var(--color-panel)); }
-  .vg-sc-slot:not(.vg-sc-latest) .vg-sc-bar { opacity: .7; }
-  .vg-sc-line { position: absolute; left: 0; right: 0; bottom: calc(var(--sc-foot, 0px) + 1px + 34px * var(--at-n, 0)); border-top: 1.5px dashed var(--color-gold); pointer-events: none; }
-  .vg-sc-key { display: inline-block; width: 22px; border-top: 1.5px dashed var(--color-gold); vertical-align: middle; margin: 0 6px 0 12px; }
-  .vg-sc-date { font-size: 11px; color: var(--color-fg-muted); }
-  .vg-sc-now b { font-size: 20px; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
-  .vg-sc-now b.vg-sc-ok { color: var(--color-ok); }
-  .vg-sc-nowcol { border-left: 1px dashed var(--color-border-line); padding-left: var(--cds-gap-md); align-self: stretch; align-content: center; }
-  .vg-sc-head .vg-sc-nowcol { border-left-color: transparent; align-content: end; }
-  .vg-sc-narrow .vg-sc-row { grid-template-columns: 1fr 1fr; gap: 12px var(--cds-gap-md); align-items: start; padding: 16px 0 16px 12px; }
-  .vg-sc-narrow .vg-sc-name, .vg-sc-narrow .vg-sc-trend { grid-column: 1 / -1; }
-  .vg-sc-narrow .vg-sc-trend { display: grid; gap: 6px; order: 3; }
-  .vg-sc-narrow .vg-sc-line { --sc-foot: 17px; }
-  .vg-sc-narrow .vg-sc-nowcol { border-left: 0; padding-left: 0; }
-  .vg-sc-narrow .vg-sc-big b { font-size: 24px; }
+  .vg-sc-pill.vg-sc-ok { color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 13%, transparent); }
+  .vg-sc-pill.vg-sc-bad { color: var(--color-bad); background: color-mix(in srgb, var(--color-bad) 11%, transparent); }
+  .vg-sc .vg-sc-nowcol { border-left: 1px dashed var(--color-border-line); color: var(--color-fg-muted); }
+  .vg-sc td.vg-sc-nowcol { font-style: italic; }
+  /* the same table on a phone: one block per metric */
+  .vg-sc-list { display: grid; font-variant-numeric: tabular-nums; }
+  .vg-sc-item { display: grid; gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--color-border-line); }
+  .vg-sc-item:last-child { border-bottom: 0; }
+  .vg-sc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .vg-sc-top strong { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); line-height: 1.25; }
+  .vg-sc-item .vg-sc-goal, .vg-sc-cap { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .vg-sc-main { display: flex; align-items: baseline; gap: 8px; }
+  .vg-sc-main b { font-size: 24px; font-weight: var(--cds-font-weight-medium); }
+  .vg-sc-weeks { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  .vg-sc-wk { display: grid; gap: 1px; }
+  .vg-sc-nowwk { font-style: italic; }
   /* the fixed half of a weekly table (metric and benchmark) sits in a gold box; the reported weeks stay plain */
   .vg-wk th.vg-def, .vg-wk td.vg-def {
     background: color-mix(in srgb, var(--color-gold) 11%, var(--color-panel)); border-bottom-color: color-mix(in srgb, var(--color-gold) 32%, var(--color-panel));
@@ -977,7 +968,7 @@
 </div></div>
 <script src="d3.min.js"></script>
 <script src="shim.js?v=202612011640"></script>
-<script src="app.js?v=202612011640"></script>
+<script src="app.js?v=202612052300"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>
