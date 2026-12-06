@@ -2012,7 +2012,7 @@
     el.textContent = `Red means below industry benchmarks: rebook rate under ${pctFmt(benchFor('rebook'))}, no membership or package sales, or fewer than ${pctFmt(benchFor('product_attach'))} of visits with a product sold.`;
   });
 
-  // ---------- Utilization page ----------
+  // ---------- Room Utilization page ----------
 
   const hourLabel = (h) => (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
   const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

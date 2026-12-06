@@ -26,7 +26,7 @@ When `app.js` or `shim.js` changes, bump the `?v=` number on their script tags a
 That makes browsers fetch the new file with the new page, so the two never get out of step.
 
 To change the goals (150 members, 40% conversion), edit the constants at the top of `app.js`.
-The Utilization page measures booked visit time against `ROOMS` (3 rooms, 9am to 6pm, every day) and the 70% benchmark, also at the top of `app.js`.
+The Room Utilization page measures booked visit time against `ROOMS` (3 rooms, 9am to 6pm, every day) and the 70% benchmark, also at the top of `app.js`.
 
 ## Payment Ledger
 
