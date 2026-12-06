@@ -243,44 +243,33 @@
   .vg-wk .vg-now { background: var(--color-bg); }
   .vg-wk thead th.vg-now { color: var(--color-fg); }
   .vg-wk-note { margin-top: var(--cds-gap-sm); }
-  /* Scorecard weekly table: metric, goal, earlier weeks, last week with its verdict, then the week in progress */
+  /* Scorecard weekly table: the goal is a gold chip under each metric; every week's result is a green, red or grey chip */
   .vg-sc { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-  .vg-sc th, .vg-sc td { padding: 14px var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; vertical-align: middle; }
+  .vg-sc th, .vg-sc td { padding: 12px var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); text-align: center; white-space: nowrap; vertical-align: middle; font-weight: 400; }
   .vg-sc tbody tr:last-child > * { border-bottom: 0; }
-  .vg-sc th:first-child, .vg-sc td:first-child, .vg-sc th:nth-child(2), .vg-sc td:nth-child(2) { text-align: left; }
-  .vg-sc th:first-child { padding-left: 0; }
-  .vg-sc thead th { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-weight: 400; }
-  .vg-sc-group th { border-bottom: 0; padding-bottom: 0; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: var(--cds-font-weight-medium); }
-  .vg-sc-cols th { padding-top: 4px; }
-  .vg-sc thead th.vg-sc-earlier { text-align: center; }
-  .vg-sc thead th.vg-sc-lastcol { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
-  .vg-sc th.vg-sc-name { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); white-space: normal; min-width: 150px; }
-  .vg-sc td.vg-sc-goal { color: var(--color-fg-muted); }
-  .vg-sc-past { color: var(--color-fg-muted); }
-  .vg-sc-past.vg-sc-ok, b.vg-sc-ok { color: var(--color-ok); }
-  .vg-sc-past.vg-sc-bad, b.vg-sc-bad { color: var(--color-bad); }
-  .vg-sc-past.vg-sc-ok { font-weight: var(--cds-font-weight-medium); }
-  .vg-sc-tick { font-style: normal; margin-left: 3px; font-size: .85em; }
-  .vg-sc .vg-sc-lastcol { background: var(--color-bg); text-align: left; padding-left: var(--cds-pad-lg); }
-  .vg-sc-big { display: flex; align-items: center; gap: 10px; }
-  .vg-sc-big b { font-size: 26px; line-height: 1.1; font-weight: var(--cds-font-weight-medium); letter-spacing: -.01em; }
-  .vg-sc-pill { font-size: 11.5px; font-weight: var(--cds-font-weight-medium); padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
-  .vg-sc-pill.vg-sc-ok { color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 13%, transparent); }
-  .vg-sc-pill.vg-sc-bad { color: var(--color-bad); background: color-mix(in srgb, var(--color-bad) 11%, transparent); }
-  .vg-sc .vg-sc-nowcol { border-left: 1px dashed var(--color-border-line); color: var(--color-fg-muted); }
-  .vg-sc td.vg-sc-nowcol { font-style: italic; }
+  .vg-sc th:first-child { text-align: left; padding-left: 0; }
+  .vg-sc thead th { color: var(--color-fg-muted); font-size: 12px; font-weight: var(--cds-font-weight-medium); text-transform: uppercase; letter-spacing: .05em; }
+  .vg-sc thead th.vg-sc-lasthead { color: var(--color-fg); }
+  .vg-sc-name strong { display: block; font-weight: var(--cds-font-weight-medium); white-space: normal; }
+  .vg-sc-goal { display: block; width: max-content; margin-top: 5px; font-size: 12px; font-weight: var(--cds-font-weight-medium); color: var(--color-gold-ink); background: color-mix(in srgb, var(--color-gold) 18%, transparent); padding: 2px 8px; border-radius: 6px; }
+  .vg-sc-chip { display: inline-block; min-width: 74px; box-sizing: border-box; padding: 6px 10px; border-radius: 8px; font-weight: var(--cds-font-weight-medium); text-align: center; white-space: nowrap; }
+  .vg-sc-chip.vg-sc-ok { color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 15%, transparent); }
+  .vg-sc-chip.vg-sc-bad { color: var(--color-bad); background: color-mix(in srgb, var(--color-bad) 12%, transparent); }
+  .vg-sc-chip.vg-sc-grey, .vg-sc-chip.vg-sc-none { color: var(--color-fg-muted); background: color-mix(in srgb, var(--color-fg-muted) 12%, transparent); }
+  .vg-sc-chip.vg-sc-solid.vg-sc-ok { background: #16794a; color: #fff; }
+  .vg-sc-chip.vg-sc-solid.vg-sc-bad { background: #c23a2b; color: #fff; }
+  .vg-sc-legend { margin: var(--cds-gap-md) 0 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .vg-sc-legend { gap: 6px 16px; }
+  .vg-sc-pair { white-space: nowrap; }
+  .vg-sc-legend .vg-sc-chip { min-width: 0; padding: 2px 8px; font-size: 12px; }
   /* the same table on a phone: one block per metric */
   .vg-sc-list { display: grid; font-variant-numeric: tabular-nums; }
-  .vg-sc-item { display: grid; gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--color-border-line); }
+  .vg-sc-item { display: grid; padding: 14px 0; border-bottom: 1px solid var(--color-border-line); }
   .vg-sc-item:last-child { border-bottom: 0; }
-  .vg-sc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .vg-sc-top strong { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); line-height: 1.25; }
-  .vg-sc-item .vg-sc-goal, .vg-sc-cap { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .vg-sc-main { display: flex; align-items: baseline; gap: 8px; }
-  .vg-sc-main b { font-size: 24px; font-weight: var(--cds-font-weight-medium); }
-  .vg-sc-weeks { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-  .vg-sc-wk { display: grid; gap: 1px; }
-  .vg-sc-nowwk { font-style: italic; }
+  .vg-sc-weeks { display: grid; gap: 6px; margin-top: 10px; }
+  .vg-sc-wk { display: grid; gap: 3px; min-width: 0; }
+  .vg-sc-wk .vg-sc-chip { min-width: 0; padding: 6px 4px; overflow: hidden; text-overflow: ellipsis; }
+  .vg-sc-cap { color: var(--color-fg-muted); font-size: 11px; text-align: center; white-space: nowrap; }
   /* the fixed half of a weekly table (metric and benchmark) sits in a gold box; the reported weeks stay plain */
   .vg-wk th.vg-def, .vg-wk td.vg-def {
     background: color-mix(in srgb, var(--color-gold) 11%, var(--color-panel)); border-bottom-color: color-mix(in srgb, var(--color-gold) 32%, var(--color-panel));
@@ -968,7 +957,7 @@
 </div></div>
 <script src="d3.min.js"></script>
 <script src="shim.js?v=202612011640"></script>
-<script src="app.js?v=202612052300"></script>
+<script src="app.js?v=202612052310"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>
