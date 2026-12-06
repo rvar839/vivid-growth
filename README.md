@@ -12,7 +12,7 @@ There are no secrets in this repository. Only a one-way hash of the access code 
 (`app_settings.access_code_hash`), and the server checks the code on every request.
 The endpoint returns totals, plus a list of the 50 most recent Mangomint events for the Webhooks page
 (event, client name, service or item, provider, amount) and the new client list for the New Clients page.
-Client names appear only on those two pages;
+Client names appear only on those two pages and in the Clients due back list on the Actions page;
 emails, phone numbers and other contact details never reach the browser.
 
 The Relay Banking pages (Banking, Spending, Money flow, Transactions) read from a second endpoint, `relay-data`,
@@ -26,6 +26,7 @@ When `app.js` or `shim.js` changes, bump the `?v=` number on their script tags a
 That makes browsers fetch the new file with the new page, so the two never get out of step.
 
 To change the goals (150 members, 40% conversion), edit the constants at the top of `app.js`.
+The Utilization page measures booked visit time against `ROOMS` (3 rooms, 9am to 6pm, every day) and the 70% benchmark, also at the top of `app.js`.
 
 ## Payment Ledger
 

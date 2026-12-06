@@ -20,6 +20,8 @@
   const MUTED = 'var(--cds-chart-muted)';
   const NEW_PATIENTS_AXIS = 30; // the most new patients expected in a month; the chart's scale runs to here, and grows by itself if a month beats it
   const MIN_VISITS_TO_RANK = 30; // below this many tracked visits, lever values are noise and are not shown
+  const ROOMS = { count: 3, open: 9, close: 18, days: [0, 1, 2, 3, 4, 5, 6] }; // treatment rooms and opening hours (9am to 6pm; days 0 = Sunday to 6 = Saturday): the room time that utilization is measured against
+  const GOAL_UTILIZATION = () => goalOf('utilization', 70); // percent of open room time that should be booked; utilization should be above this
   const PROJECTION = { moderate: 10, conservative: 5 }; // percent a week: the two steadier cases drawn beside the current pace on the revenue projection
 
   // ---------- calculations (readers can open each one in Sources) ----------
@@ -344,6 +346,49 @@
         }
         return row;
       });
+    },
+  });
+
+  // Room utilization: booked visit time as a share of the time the rooms are open (ROOMS, at the top of this file).
+  dash.calc('util_weeks', {
+    title: 'Room utilization by week',
+    description: 'For each week (Saturday to Friday), the hours of booked visits against the hours the treatment rooms are open. A visit whose length was not recorded is counted at the average length of the visits that have one.',
+    inputs: ['weekly', 'util_days'],
+    fn: (weekly, days) => {
+      const today = window.VG_TODAY;
+      const known = days.reduce((a, d) => ({ min: a.min + +d.minutes, n: a.n + (+d.visits - +d.untimed) }), { min: 0, n: 0 });
+      const typical = known.n ? known.min / known.n : 60; // minutes for a visit of unknown length
+      const perDay = ROOMS.count * (ROOMS.close - ROOMS.open) * 60;
+      const iso = d3.utcFormat('%Y-%m-%d');
+      return weekly.map((w) => {
+        const done = !!today && w.week_end < today;
+        const inWeek = days.filter((d) => d.day >= w.week_start && d.day <= w.week_end);
+        // open days so far: the whole week once it is finished, up to today while it is running
+        const open = d3.utcDay.range(parseMonth(w.week_start), d3.utcDay.offset(parseMonth(w.week_end), 1))
+          .filter((d) => ROOMS.days.includes(d.getUTCDay()) && (!today || iso(d) <= today)).length;
+        const minutes = d3.sum(inWeek, (d) => +d.minutes + +d.untimed * typical), openMinutes = open * perDay;
+        return {
+          report_date: w.report_date || w.week_end, done,
+          visits: d3.sum(inWeek, (d) => +d.visits), estimated: d3.sum(inWeek, (d) => +d.untimed),
+          booked_hours: Math.round(minutes / 6) / 10, open_hours: Math.round(openMinutes / 6) / 10,
+          pct: openMinutes ? Math.round((minutes / openMinutes) * 1000) / 10 : null,
+        };
+      }).filter((r, i, all) => all.slice(0, i + 1).some((x) => x.visits > 0)); // start at the first week with a tracked visit
+    },
+  });
+  dash.calc('due_summary', {
+    title: 'Clients due back',
+    description: 'Clients seen in the last year, split by whether a next visit is booked and, if not, how long ago they were last in.',
+    inputs: ['due_back'],
+    fn: (rows) => {
+      if (!rows.length) return [];
+      const open = rows.filter((r) => !r.next_visit);
+      return [{
+        clients: rows.length, booked: rows.length - open.length, not_booked: open.length,
+        last_7_days: open.filter((r) => +r.days_since <= 7).length,
+        days_8_to_14: open.filter((r) => +r.days_since > 7 && +r.days_since <= 14).length,
+        days_15_or_more: open.filter((r) => +r.days_since > 14).length,
+      }];
     },
   });
 
@@ -1965,6 +2010,144 @@
   });
   dash.draw('provider-score-key', (el) => {
     el.textContent = `Red means below industry benchmarks: rebook rate under ${pctFmt(benchFor('rebook'))}, no membership or package sales, or fewer than ${pctFmt(benchFor('product_attach'))} of visits with a product sold.`;
+  });
+
+  // ---------- Utilization page ----------
+
+  const hourLabel = (h) => (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
+  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const listOf = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  const utilLast = () => { const s = dash.data('util_weeks'); if (s.status !== 'ok') return null; const done = s.data.filter((r) => r.done); return done[done.length - 1] || null; };
+  dash.draw('util-meta', (el) => {
+    el.textContent = `${ROOMS.count} treatment ${ROOMS.count === 1 ? 'room' : 'rooms'}, open ${hourLabel(ROOMS.open)} to ${hourLabel(ROOMS.close)}${ROOMS.days.length === 7 ? ' every day' : ', ' + ROOMS.days.length + ' days a week'}`;
+  });
+  dash.draw('util-pct', (el) => {
+    const r = utilLast();
+    el.classList.remove('vg-good', 'vg-bad');
+    if (!r || r.pct == null) { el.textContent = '—'; return; }
+    el.textContent = (r.pct < 10 ? d3.format('.1~f')(r.pct) : int(r.pct)) + '%';
+    el.classList.add(r.pct > GOAL_UTILIZATION() ? 'vg-good' : 'vg-bad');
+  });
+  dash.draw('util-note', (el) => {
+    const r = utilLast(), goal = GOAL_UTILIZATION();
+    el.textContent = `Benchmark: above ${goal}%` + (r ? ` · ${d3.format(',.1~f')(r.booked_hours)} of ${int(r.open_hours)} room-hours booked · ${int(r.visits)} ${r.visits === 1 ? 'visit' : 'visits'}` : '');
+  });
+  dash.draw('util-foot', (el) => {
+    const r = utilLast();
+    el.textContent = 'Room utilization is the time booked for visits divided by the time the rooms are open. Each week runs Saturday to Friday.'
+      + (r && r.estimated ? ` ${int(r.estimated)} of last week’s ${int(r.visits)} visits had no length recorded and are counted at the average visit length.` : '');
+  });
+  dash.draw('chart-util', (el) => {
+    const d = rowsOf(el, ['util_weeks']); if (!d) return;
+    const rows = d[0], goal = GOAL_UTILIZATION(), pctText = (v) => (v < 10 ? d3.format('.1~f')(v) : int(v)) + '%';
+    const f = frame(el, 260), ok = 'var(--color-ok)';
+    const y = d3.scaleLinear().domain([0, Math.max(100, d3.max(rows, (r) => r.pct || 0))]);
+    const ml = widest(f.svg, ['100%']) + 12, top = 16, base = f.h - 28;
+    y.range([base, top]);
+    const x = d3.scaleBand().domain(rows.map((r) => r.report_date)).range([ml, f.w - 4]).padding(0.3);
+    yGrid(f, y, ml, f.w - 4, (v) => v + '%');
+    f.svg.append('line').attr('x1', ml).attr('x2', f.w - 4).attr('y1', y(goal)).attr('y2', y(goal))
+      .style('stroke', ok).style('stroke-dasharray', '5 4').style('stroke-width', 1.5);
+    f.svg.append('text').attr('class', 'vg-tick').attr('x', ml + 6).attr('y', y(goal) - 6).style('fill', ok)
+      .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').style('stroke-width', 4).style('stroke-linejoin', 'round').text(`Benchmark ${goal}%`);
+    const bw = Math.min(x.bandwidth(), 72), off = (x.bandwidth() - bw) / 2;
+    const g = f.svg.append('g').selectAll('g').data(rows).join('g');
+    g.append('rect').attr('x', (r) => x(r.report_date) + off).attr('width', bw).attr('rx', 3)
+      .attr('y', (r) => y(r.pct || 0)).attr('height', (r) => Math.max(1, base - y(r.pct || 0)))
+      .style('fill', (r) => (r.pct > goal ? ok : dash.colors[0])).style('opacity', (r) => (r.done ? 1 : 0.45));
+    g.append('text').attr('class', 'vg-label').attr('text-anchor', 'middle').attr('x', (r) => x(r.report_date) + x.bandwidth() / 2)
+      .attr('y', (r) => y(r.pct || 0) - 6).text((r) => (r.pct == null ? '' : pctText(r.pct)));
+    g.append('text').attr('class', 'vg-tick').attr('text-anchor', 'middle').attr('x', (r) => x(r.report_date) + x.bandwidth() / 2).attr('y', base + 16)
+      .text((r) => (r.done ? weekDay(r.report_date) : 'This week'));
+    hover(g.append('rect').attr('x', (r) => x(r.report_date) - x.step() * 0.15).attr('width', x.step())
+      .attr('y', top).attr('height', base - top).style('fill', 'transparent'), f,
+      (r) => [r.done ? `Week reported ${weekDay(r.report_date)}` : 'This week so far', `Room utilization: ${r.pct == null ? '—' : pctText(r.pct)}`,
+        `Booked: ${d3.format(',.1~f')(r.booked_hours)} of ${int(r.open_hours)} room-hours`, `Visits: ${int(r.visits)}`, `Benchmark: above ${goal}%`]);
+  });
+  const busyDays = () => {
+    const s = dash.data('util_slots');
+    if (s.status !== 'ok' || !s.data.length) return null;
+    return ROOMS.days.map((dow) => ({ dow, visits: d3.sum(s.data.filter((r) => +r.dow === dow), (r) => +r.visits) }));
+  };
+  dash.draw('busy-day', (el) => {
+    const days = busyDays();
+    el.textContent = days ? DAY_NAMES[[...days].sort((a, b) => b.visits - a.visits)[0].dow] : '—';
+  });
+  dash.draw('busy-note', (el) => {
+    const days = busyDays();
+    if (!days) { el.textContent = ''; return; }
+    const most = d3.max(days, (d) => d.visits);
+    const quiet = days.filter((d) => d.visits <= most * 0.4).sort((a, b) => a.visits - b.visits).slice(0, 3).sort((a, b) => a.dow - b.dow);
+    el.textContent = quiet.length ? `${listOf(quiet.map((d) => DAY_NAMES[d.dow]))} ${quiet.length === 1 ? 'has' : 'have'} the most open time to fill` : 'Visits are spread evenly across the week';
+  });
+  dash.draw('busy-grid', (el) => {
+    const s = dash.data('util_slots');
+    if (s.status !== 'ok') { el.textContent = s.status === 'error' ? 'Failed to load' : '—'; return; }
+    if (!s.data.length) { el.textContent = 'No visits with a start time yet'; return; }
+    const from = Math.min(ROOMS.open, d3.min(s.data, (r) => +r.hour)), to = Math.max(ROOMS.close - 1, d3.max(s.data, (r) => +r.hour));
+    const hours = d3.range(from, to + 1), most = d3.max(s.data, (r) => +r.visits);
+    const at = (dow, h) => { const r = s.data.find((x) => +x.dow === dow && +x.hour === h); return r ? +r.visits : 0; };
+    const table = mk('table', 'vg-busy'), head = mk('tr');
+    table.setAttribute('aria-label', el.dataset.label || 'Visits by day and hour');
+    head.append(mk('th'));
+    for (const h of hours) { const th = mk('th', null, hourLabel(h)); th.scope = 'col'; head.append(th); }
+    head.append(mk('th'));
+    const thead = mk('thead'), tbody = mk('tbody');
+    thead.append(head);
+    for (const dow of ROOMS.days) {
+      const tr = mk('tr'), th = mk('th', null, DAY_NAMES[dow].slice(0, 3));
+      th.scope = 'row'; tr.append(th);
+      let total = 0;
+      for (const h of hours) {
+        const v = at(dow, h), td = mk('td', null, v ? int(v) : '');
+        total += v;
+        td.dataset.level = v ? Math.max(1, Math.ceil((v / most) * 3)) : 0;
+        td.title = `${DAY_NAMES[dow]} ${hourLabel(h)}: ${v} ${v === 1 ? 'visit' : 'visits'}`;
+        tr.append(td);
+      }
+      tr.append(mk('td', 'vg-busy-total', `${int(total)} ${total === 1 ? 'visit' : 'visits'}`));
+      tbody.append(tr);
+    }
+    table.append(thead, tbody);
+    el.replaceChildren(table);
+  });
+
+  // ---------- Actions page: clients due back ----------
+
+  const dueDay = d3.utcFormat('%b %-d');
+  dash.draw('due-count', (el) => {
+    const s = dash.data('due_summary'), r = s.status === 'ok' ? s.data[0] : null;
+    el.textContent = r ? `${int(r.not_booked)} of ${int(r.clients)}` : '—';
+  });
+  dash.draw('due-bar', (el) => {
+    const s = dash.data('due_summary'), r = s.status === 'ok' ? s.data[0] : null;
+    if (!r) { el.textContent = ''; return; }
+    const parts = [['booked', r.booked, 'Next visit booked'], ['week', r.last_7_days, 'Seen in the last 7 days'], ['fortnight', r.days_8_to_14, '8 to 14 days ago'], ['late', r.days_15_or_more, '15 days or more']];
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', parts.map((p) => `${p[2]}: ${p[1]}`).join(', '));
+    el.replaceChildren(...parts.filter((p) => p[1] > 0).map(([key, n, label]) => {
+      const seg = mk('span', 'vg-due-seg', int(n));
+      seg.dataset.kind = key; seg.style.flexGrow = n; seg.title = `${label}: ${n}`;
+      return seg;
+    }));
+  });
+  dash.draw('due-rows', (tbody) => {
+    const s = dash.data('due_back');
+    const note = (text) => { const tr = mk('tr'), td = mk('td', 'vg-hook-empty', text); td.colSpan = 5; tr.append(td); return tr; };
+    if (s.status !== 'ok') { tbody.replaceChildren(note(s.status === 'loading' ? 'Loading…' : 'The client list could not be loaded. Press Refresh to try again.')); return; }
+    const rows = s.data.filter((r) => !r.next_visit).sort((a, b) => +b.days_since - +a.days_since || String(a.client).localeCompare(String(b.client)));
+    if (!rows.length) { tbody.replaceChildren(note(s.data.length ? 'Every client seen has a next visit booked.' : 'No visits recorded yet.')); return; }
+    tbody.replaceChildren(...rows.map((r) => {
+      const tr = mk('tr');
+      const cell = (label, text, cls) => { const td = mk('td', cls, text == null || text === '' ? '—' : text); td.dataset.label = label; tr.append(td); };
+      const n = +r.days_since;
+      cell('Client', r.client);
+      cell('Last visit', dueDay(parseMonth(r.last_visit)));
+      cell('Last service', r.last_service);
+      cell('Provider', r.provider);
+      cell('Waiting', n === 0 ? 'Today' : `${int(n)} ${n === 1 ? 'day' : 'days'}`, n > 14 ? 'vg-bad' : n > 7 ? 'vg-due-warn' : null);
+      return tr;
+    }));
   });
 
   // ---------- sidebar navigation: one page shows at a time ----------

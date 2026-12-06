@@ -254,6 +254,24 @@
   .vg-road-k-pace { border-top: 2px dotted var(--color-fg-muted); }
   .vg-proj-k-mid { border-top: 2px dashed var(--road-brand, #5b47d6); opacity: 0.7; }
   .vg-proj-k-slow { border-top: 2px dotted var(--road-brand, #5b47d6); }
+  #chart-util { min-height: 260px; }
+  .vg-busy { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 520px; table-layout: fixed; font-variant-numeric: tabular-nums; }
+  .vg-busy th { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-align: center; padding: 0 0 2px; }
+  .vg-busy th:first-child { width: 40px; text-align: left; color: var(--color-fg); }
+  .vg-busy th:last-child, .vg-busy td.vg-busy-total { width: 68px; }
+  .vg-busy td { height: 32px; border-radius: 5px; text-align: center; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); background: var(--color-bg); }
+  .vg-busy td[data-level="1"] { background: color-mix(in srgb, var(--s0) 22%, var(--color-panel)); }
+  .vg-busy td[data-level="2"] { background: color-mix(in srgb, var(--s0) 55%, var(--color-panel)); }
+  .vg-busy td[data-level="3"] { background: var(--s0); color: #fff; }
+  .vg-busy td.vg-busy-total { background: none; text-align: right; font-weight: 400; color: var(--color-fg-muted); white-space: nowrap; }
+  .vg-due-bar { display: flex; gap: 2px; height: 34px; border-radius: 8px; overflow: hidden; margin: var(--cds-gap-sm) 0; }
+  .vg-due-seg { flex: 1 1 0; min-width: 26px; display: flex; align-items: center; justify-content: center; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; color: #fff; }
+  .vg-due-seg[data-kind="booked"] { background: var(--color-ok); }
+  .vg-due-seg[data-kind="week"], .vg-due-k-week { background: color-mix(in srgb, var(--s0) 28%, var(--color-panel)); color: var(--color-fg); }
+  .vg-due-seg[data-kind="fortnight"] { background: var(--color-warn); }
+  .vg-due-seg[data-kind="late"] { background: var(--color-bad); }
+  .vg-due-warn { color: var(--color-warn); font-weight: var(--cds-font-weight-medium); }
+  .vg-due td:nth-child(3) { white-space: normal; }
   /* Scorecard weekly table: the goal is a gold chip under each metric; every week's result is a green, red or grey chip */
   .vg-sc { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   .vg-sc th, .vg-sc td { padding: 12px var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); text-align: center; white-space: nowrap; vertical-align: middle; font-weight: 400; }
@@ -608,6 +626,7 @@
       <button type="button" class="vg-nav-item" data-page="members">Members</button>
       <button type="button" class="vg-nav-item" data-page="revenue">Revenue</button>
       <button type="button" class="vg-nav-item" data-page="team">Team</button>
+      <button type="button" class="vg-nav-item" data-page="utilization">Utilization</button>
       <button type="button" class="vg-nav-item" data-page="misc">Misc</button>
       <button type="button" class="vg-nav-item" data-page="webhooks">Webhooks</button>
       <p class="vg-nav-group" id="nav-relay">Relay Banking</p>
@@ -664,6 +683,19 @@
       <p class="vg-meta" data-draw="act-meta"></p>
     </header>
     <div class="vg-card vg-flags" data-draw="act-flags" data-source="weekly">—</div>
+    <div class="vg-card" id="card-due-back">
+      <h3 class="vg-h3">Clients due back</h3>
+      <p class="vg-big"><span data-draw="due-count" data-source="due_summary">—</span> <small>clients have no next visit booked</small></p>
+      <div class="vg-due-bar" data-draw="due-bar" data-source="due_summary"></div>
+      <ul class="vg-legend vg-due-key"><li><i style="background: var(--color-ok)"></i>Next visit booked</li><li><i class="vg-due-k-week"></i>Seen in the last 7 days</li><li><i style="background: var(--color-warn)"></i>8 to 14 days ago</li><li><i style="background: var(--color-bad)"></i>15 days or more</li></ul>
+      <div class="vg-scroll">
+        <table class="vg-table vg-people vg-due" data-source="due_back">
+          <thead><tr><th>Client</th><th>Last visit</th><th>Last service</th><th>Provider</th><th>Waiting</th></tr></thead>
+          <tbody data-draw="due-rows"></tbody>
+        </table>
+      </div>
+      <p class="vg-note vg-wk-note">Clients seen in the last year with no visit booked ahead, waiting longest first. Call these first.</p>
+    </div>
   </section>
 
   <section class="vg-page" id="patients" hidden>
@@ -729,6 +761,27 @@
       <div class="vg-row"><h3 class="vg-h3">Provider scorecard, last 90 days</h3></div>
       <div class="vg-scroll" data-draw="provider-scorecard" data-source="provider_stats">—</div>
       <p class="vg-note vg-wk-note" data-draw="provider-score-key"></p>
+    </div>
+  </section>
+
+  <section class="vg-page" id="utilization" hidden>
+    <header class="vg-page-head">
+      <h2 class="vg-title">Utilization</h2>
+      <p class="vg-meta" data-draw="util-meta"></p>
+    </header>
+    <div class="vg-card" id="card-util">
+      <h3 class="vg-h3">Room utilization</h3>
+      <p class="vg-big"><span data-draw="util-pct" data-source="util_weeks">—</span> <small>of room time booked last week</small></p>
+      <p class="vg-note" data-draw="util-note" data-source="util_weeks"></p>
+      <div class="vg-chart" id="chart-util" data-draw="chart-util" data-source="util_weeks" data-label="Share of open room time booked each week, against the utilization benchmark">—</div>
+      <p class="vg-note vg-wk-note" data-draw="util-foot"></p>
+    </div>
+    <div class="vg-card" id="card-busy">
+      <h3 class="vg-h3">Busiest times</h3>
+      <p class="vg-big"><span data-draw="busy-day" data-source="util_slots">—</span> <small>is your busiest day</small></p>
+      <p class="vg-note" data-draw="busy-note"></p>
+      <div class="vg-scroll" data-draw="busy-grid" data-source="util_slots" data-label="Booked visits by day of the week and starting hour">—</div>
+      <p class="vg-note vg-wk-note">Each number is how many visits started in that hour; darker means busier. Covers the last 8 weeks and what is booked for the next 2.</p>
     </div>
   </section>
 
@@ -971,7 +1024,7 @@
 </div></div>
 <script src="d3.min.js"></script>
 <script src="shim.js?v=202612011640"></script>
-<script src="app.js?v=202612061505"></script>
+<script src="app.js?v=202612061540"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>
