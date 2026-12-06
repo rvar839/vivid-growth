@@ -359,7 +359,7 @@
   const pctFmt = (v) => Math.round(v) + '%';
   const ALL_KPIS = [
     { key: 'revenue', label: 'Weekly Revenue', how: 'above', bench: 20000, basic: true, fmt: money, val: (w) => +w.revenue },
-    { key: 'new_clients', label: 'New clients showed', how: 'above', bench: 4, basic: true, fmt: int, val: (w) => +w.new_clients },
+    { key: 'new_clients', label: 'New clients showed', how: 'above', bench: 3, basic: true, fmt: int, val: (w) => +w.new_clients },
     { key: 'onboarded', label: 'Memberships Onboarded', how: 'min', bench: 1, fmt: int, val: (w) => +w.membership_starts }, // every membership started that week, new client or not; packages are no longer counted here
     { key: 'rebook', label: 'Rebook rate', how: 'min', bench: 70, fmt: pctFmt, val: (w) => pctOf(w.visits_rebooked, w.visits) },
     { key: 'net_members', label: 'Net new members', how: 'min', bench: 3, fmt: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + int(Math.abs(v)), val: (w) => +w.membership_starts - +w.membership_cancels },
@@ -458,7 +458,7 @@
     const chip = (k, w, b) => {
       const v = kpiVal(k, w, prevOf(w)), ok = v == null || b == null ? null : kpiHit(k, v, b);
       const c = node('span', 'vg-sc-chip' + (ok == null ? ' vg-sc-none' : ok ? ' vg-sc-ok' : ' vg-sc-bad') + (w === last ? ' vg-sc-solid' : ''), v == null ? '—' : k.fmt(v));
-      c.title = `Week reported ${day(w)}: ${v == null ? 'not reported' : k.fmt(v) + (ok == null ? '' : ok ? ', goal met' : ', goal missed')}`;
+      c.title = `Week reported ${day(w)}: ${v == null ? 'not reported' : k.fmt(v) + (ok == null ? '' : ok ? ', benchmark met' : ', benchmark missed')}`;
       return c;
     };
     const nowChip = (k) => { const v = now ? kpiVal(k, now, prevOf(now)) : null; const c = node('span', 'vg-sc-chip vg-sc-grey', v == null ? '—' : k.fmt(v)); c.title = 'This week so far, not final'; return c; };
@@ -466,11 +466,11 @@
     const nameCell = (tag, k) => {
       const c = node(tag, 'vg-sc-name'), b = kpiBench(k);
       c.append(node('strong', null, k.label));
-      if (b != null) c.append(node('span', 'vg-sc-goal', 'Goal: ' + goalText(k, b)));
+      if (b != null) c.append(node('span', 'vg-sc-goal', 'Benchmark: ' + goalText(k, b)));
       return c;
     };
     const key = node('p', 'vg-sc-legend');
-    for (const [cls, word, text] of [['vg-sc-ok', 'green', 'goal met'], ['vg-sc-bad', 'red', 'goal missed'], ['vg-sc-grey', 'grey', 'week not finished']]) { const pair = node('span', 'vg-sc-pair'); pair.append(node('span', 'vg-sc-chip ' + cls, word), document.createTextNode(' ' + text)); key.append(pair); }
+    for (const [cls, word, text] of [['vg-sc-ok', 'green', 'benchmark met'], ['vg-sc-bad', 'red', 'benchmark missed'], ['vg-sc-grey', 'grey', 'week not finished']]) { const pair = node('span', 'vg-sc-pair'); pair.append(node('span', 'vg-sc-chip ' + cls, word), document.createTextNode(' ' + text)); key.append(pair); }
 
     if (narrow) {
       // on a phone each metric is a block: name, goal, then the same chips in one line with the dates above them
@@ -491,7 +491,7 @@
 
     const table = node('table', 'vg-sc');
     const head = node('tr');
-    head.append(node('th', null, 'Metric and goal'));
+    head.append(node('th', null, 'Metric and benchmark'));
     for (const w of done) head.append(node('th', w === last ? 'vg-sc-lasthead' : null, label(w)));
     head.append(node('th', null, 'This week so far'));
     const thead = node('thead'); thead.append(head);
