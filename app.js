@@ -20,6 +20,7 @@
   const MUTED = 'var(--cds-chart-muted)';
   const NEW_PATIENTS_AXIS = 30; // the most new patients expected in a month; the chart's scale runs to here, and grows by itself if a month beats it
   const MIN_VISITS_TO_RANK = 30; // below this many tracked visits, lever values are noise and are not shown
+  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const ROOMS = { count: 3, open: 9, close: 18, days: [0, 1, 2, 3, 4, 5, 6] }; // treatment rooms and opening hours (9am to 6pm; days 0 = Sunday to 6 = Saturday): the room time that utilization is measured against
   const GOAL_UTILIZATION = () => goalOf('utilization', 70); // percent of open room time that should be booked; utilization should be above this
   const PROJECTION = { moderate: 10, conservative: 5 }; // percent a week: the two steadier cases drawn beside the current pace on the revenue projection
@@ -374,6 +375,67 @@
           pct: openMinutes ? Math.round((minutes / openMinutes) * 1000) / 10 : null,
         };
       }).filter((r, i, all) => all.slice(0, i + 1).some((x) => x.visits > 0)); // start at the first week with a tracked visit
+    },
+  });
+  dash.calc('util_opportunities', {
+    title: 'Biggest utilization opportunities',
+    description: 'Where the most room time goes unused, from finished days in the last 8 weeks (or since live tracking began): the emptiest days of the week, each provider’s lightest day among the weekdays they have seen clients on, and parts of a day with no visits at all. Provider schedules are not sent to the dashboard, so a provider’s days are inferred from their visits.',
+    inputs: ['util_visits'],
+    fn: (visits) => {
+      const today = window.VG_TODAY;
+      if (!today) return [];
+      const iso = d3.utcFormat('%Y-%m-%d'), t = parseMonth(today);
+      let start = d3.utcDay.offset(t, -56);
+      if (window.VG_SINCE && window.VG_SINCE > iso(start)) start = parseMonth(window.VG_SINCE);
+      const days = d3.utcDay.range(start, t).filter((d) => ROOMS.days.includes(d.getUTCDay())); // finished days only
+      if (days.length < 7) return [];
+      const rows = visits.filter((r) => r.day >= iso(start)).map((r) => ({ ...r, dow: parseMonth(r.day).getUTCDay() }));
+      const occ = (dow) => days.filter((d) => d.getUTCDay() === dow).length;
+      const timed = d3.sum(rows, (r) => +r.visits - +r.untimed), all = d3.sum(rows, (r) => +r.visits);
+      const typical = timed ? d3.sum(rows, (r) => +r.minutes) / timed : 60;
+      const hours = (list) => d3.sum(list, (r) => +r.minutes + +r.untimed * typical) / 60;
+      const dayLen = ROOMS.close - ROOMS.open, one = (n, w) => `${d3.format(',.1~f')(n)} ${w}${n === 1 ? '' : 's'}`;
+      const out = [];
+      // the emptiest days of the week across all rooms
+      const byDay = ROOMS.days.filter((dow) => occ(dow) > 0).map((dow) => {
+        const list = rows.filter((r) => r.dow === dow), n = occ(dow);
+        return { dow, n, booked: hours(list) / n, visits: d3.sum(list, (r) => +r.visits) / n };
+      }).sort((a, b) => a.booked - b.booked || b.n - a.n);
+      for (const d of byDay.slice(0, 2)) {
+        const open = ROOMS.count * dayLen - d.booked;
+        out.push({ kind: 'day', where: DAY_NAMES[d.dow] + 's', open_hours: Math.round(open * 10) / 10, of_hours: ROOMS.count * dayLen, unit: 'room-hours open a day',
+          finding: `${one(Math.round(d.visits * 10) / 10, 'visit')} a day on average over the last ${one(d.n, DAY_NAMES[d.dow])}`,
+          suggestion: `Point new-client offers and rebooks at ${DAY_NAMES[d.dow]}s.` });
+      }
+      // each provider's lightest day, among the weekdays they have seen clients on
+      const providers = [...new Set(rows.map((r) => r.provider).filter(Boolean))];
+      const perProvider = providers.map((p) => {
+        const mine = rows.filter((r) => r.provider === p);
+        return [...new Set(mine.map((r) => r.dow))].filter((dow) => occ(dow) >= 2).map((dow) => {
+          const list = mine.filter((r) => r.dow === dow), n = occ(dow);
+          return { p, dow, n, worked: new Set(list.map((r) => r.day)).size, visits: d3.sum(list, (r) => +r.visits), booked: hours(list) / n };
+        }).sort((a, b) => a.booked - b.booked)[0];
+      }).filter(Boolean).sort((a, b) => a.booked - b.booked).slice(0, 3);
+      for (const d of perProvider) {
+        out.push({ kind: 'provider', where: `${d.p} on ${DAY_NAMES[d.dow]}s`, open_hours: Math.round((dayLen - d.booked) * 10) / 10, of_hours: dayLen, unit: 'hours open a day',
+          finding: `Saw clients on ${d.worked} of the last ${one(d.n, DAY_NAMES[d.dow])}, ${one(d.visits, 'visit')} in all`,
+          suggestion: `Fill ${d.p.split(' ')[0]}’s ${DAY_NAMES[d.dow]}s with rebooks and new-client slots.` });
+      }
+      // parts of a day with no visits at all; only once nearly every visit has a start time on record
+      if (all && timed / all >= 0.9) {
+        const parts = [['mornings', ROOMS.open, 12], ['middays', 12, 15], ['afternoons', 15, ROOMS.close]].filter((p) => p[2] > p[1]);
+        const listed = new Set(byDay.slice(0, 2).map((d) => d.dow));
+        const empty = [];
+        for (const dow of ROOMS.days) for (const [name, from, to] of parts) {
+          if (occ(dow) >= 2 && !listed.has(dow) && !rows.some((r) => r.dow === dow && r.hour != null && +r.hour >= from && +r.hour < to)) empty.push({ dow, name, len: to - from, n: occ(dow) });
+        }
+        for (const e of empty.sort((a, b) => b.n - a.n || b.len - a.len).slice(0, 2)) {
+          out.push({ kind: 'part', where: `${DAY_NAMES[e.dow]} ${e.name}`, open_hours: ROOMS.count * e.len, of_hours: ROOMS.count * e.len, unit: 'room-hours open a day',
+            finding: `No visits started then in the last ${one(e.n, DAY_NAMES[e.dow])}`,
+            suggestion: `Open ${DAY_NAMES[e.dow]} ${e.name} to online booking and promote them.` });
+        }
+      }
+      return out.map((r, i) => ({ rank: i + 1, ...r }));
     },
   });
   dash.calc('due_summary', {
@@ -2015,7 +2077,6 @@
   // ---------- Room Utilization page ----------
 
   const hourLabel = (h) => (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
-  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const listOf = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   const utilLast = () => { const s = dash.data('util_weeks'); if (s.status !== 'ok') return null; const done = s.data.filter((r) => r.done); return done[done.length - 1] || null; };
   dash.draw('util-meta', (el) => {
@@ -2110,6 +2171,28 @@
     }
     table.append(thead, tbody);
     el.replaceChildren(table);
+  });
+
+  dash.draw('util-opps-meta', (el) => {
+    const since = window.VG_SINCE, today = window.VG_TODAY;
+    if (!today) { el.textContent = ''; return; }
+    const from = d3.utcDay.offset(parseMonth(today), -56), start = since && parseMonth(since) > from ? parseMonth(since) : from;
+    el.textContent = `From finished days since ${d3.utcFormat('%b %-d')(start)}`;
+  });
+  dash.draw('util-opps', (box) => {
+    const s = dash.data('util_opportunities');
+    const none = (text) => { box.replaceChildren(mk('p', 'vg-act-none', text)); };
+    if (s.status !== 'ok') return none(s.status === 'error' ? 'Failed to load' : '—');
+    if (!s.data.length) return none('Opportunities appear after the first full week of tracked visits.');
+    box.replaceChildren(...s.data.map((r) => {
+      const row = mk('article', 'vg-flag');
+      const num = mk('p', 'vg-flag-num');
+      num.append(mk('b', null, d3.format(',.1~f')(r.open_hours)), mk('span', null, `of ${int(r.of_hours)} ${r.unit}`));
+      const act = mk('p', 'vg-flag-do');
+      act.append(mk('b', null, r.suggestion), mk('span', null, r.finding));
+      row.append(mk('span', 'vg-act-n', String(r.rank)), mk('h3', 'vg-flag-name', r.where), num, act);
+      return row;
+    }));
   });
 
   // ---------- Actions page: clients due back ----------

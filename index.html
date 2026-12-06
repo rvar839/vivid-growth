@@ -255,6 +255,9 @@
   .vg-proj-k-mid { border-top: 2px dashed var(--road-brand, #5b47d6); opacity: 0.7; }
   .vg-proj-k-slow { border-top: 2px dotted var(--road-brand, #5b47d6); }
   #chart-util { min-height: 260px; }
+  .vg-opps { display: grid; }
+  .vg-opps .vg-flag .vg-act-n { color: var(--color-fg); border-color: var(--color-border-line); }
+  .vg-opps .vg-flag-num b { color: var(--color-fg); }
   .vg-busy { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 520px; table-layout: fixed; font-variant-numeric: tabular-nums; }
   .vg-busy th { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-align: center; padding: 0 0 2px; }
   .vg-busy th:first-child { width: 40px; text-align: left; color: var(--color-fg); }
@@ -776,6 +779,11 @@
       <div class="vg-chart" id="chart-util" data-draw="chart-util" data-source="util_weeks" data-label="Share of open room time booked each week, against the utilization benchmark">—</div>
       <p class="vg-note vg-wk-note" data-draw="util-foot"></p>
     </div>
+    <div class="vg-card" id="card-util-opps">
+      <div class="vg-row"><h3 class="vg-h3">Biggest Utilization Opportunities</h3><p class="vg-meta" data-draw="util-opps-meta"></p></div>
+      <div class="vg-opps" data-draw="util-opps" data-source="util_opportunities">—</div>
+      <p class="vg-note vg-wk-note">Ranked by unused time: the emptiest days first, then each provider’s lightest day, then stretches of a day with no visits. Provider schedules are not sent to the dashboard, so a provider’s days are the weekdays they have seen clients on.</p>
+    </div>
     <div class="vg-card" id="card-busy">
       <h3 class="vg-h3">Busiest times</h3>
       <p class="vg-big"><span data-draw="busy-day" data-source="util_slots">—</span> <small>is your busiest day</small></p>
@@ -1024,7 +1032,7 @@
 </div></div>
 <script src="d3.min.js"></script>
 <script src="shim.js?v=202612011640"></script>
-<script src="app.js?v=202612061540"></script>
+<script src="app.js?v=202612061600"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>
