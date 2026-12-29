@@ -68,6 +68,12 @@
   .vg-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.25rem; line-height: 1.15; margin: var(--cds-gap-xs) 0; font-variant-numeric: tabular-nums; }
   .vg-big small { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); color: var(--color-fg-muted); white-space: nowrap; }
   .vg-note { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0; line-height: 1.45; }
+  /* Mangomint vs Relay: last week's two figures and their gap; the squares beside the first two are the chart's key */
+  .vg-vs { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) 44px; margin: var(--cds-gap-sm) 0; }
+  .vg-vs .vg-k { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .vg-vs .vg-k i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .vg-vs .vg-big { font-size: 1.9rem; margin: 2px 0 0; }
+  .vg-vs-short { color: var(--color-bad); }
   .vg-good { color: var(--color-ok); font-weight: var(--cds-font-weight-medium); }
   .vg-bad { color: var(--color-bad); font-weight: var(--cds-font-weight-medium); }
   .vg-meter { display: block; height: 6px; border-radius: 3px; background: var(--color-border-line); margin: var(--cds-gap-sm) 0; overflow: hidden; }
@@ -389,6 +395,8 @@
     .vg-tile-big { font-size: 1.6rem; }
     .vg-row { gap: 2px var(--cds-gap-sm); }
     #chart-week-revenue { min-height: 250px; }
+    .vg-vs { gap: 10px 22px; }
+    .vg-vs .vg-big { font-size: 1.5rem; }
     #chart-rev-projection { min-height: 300px; }
 
     .vg-wk th, .vg-wk td { padding: 10px 6px; }
@@ -677,6 +685,13 @@
       <p class="vg-big"><span data-draw="fig" data-source="rev_headline" data-field="revenue" data-row="0" data-fmt="money">—</span> <small>last week</small></p>
       <p class="vg-note"><span data-draw="delta" data-source="rev_headline" data-field="growth_pct" data-row="0" data-fmt="pct">—</span> week over week · <span data-draw="fig" data-source="rev_headline" data-field="weeks_at_goal" data-row="0">—</span> of <span data-draw="fig" data-source="rev_headline" data-field="weeks" data-row="0">—</span> weeks at <span data-draw="fig" data-source="rev_headline" data-field="goal" data-row="0" data-fmt="money">—</span> or more</p>
       <div class="vg-chart" id="chart-week-revenue" data-draw="chart-week-revenue" data-source="rev_weeks rev_headline" data-label="Revenue for each week against the weekly goal, with the change from the week before">—</div>
+    </div>
+    <div class="vg-card" id="revenue-vs-bank">
+      <div class="vg-row"><h3 class="vg-h3">Weekly revenue: Mangomint vs Relay</h3><p class="vg-meta" data-draw="vs-bank-meta"></p></div>
+      <div class="vg-vs" data-draw="vs-bank-head" data-source="rev_vs_bank">—</div>
+      <p class="vg-note" data-draw="vs-bank-total"></p>
+      <div class="vg-chart" id="chart-vs-bank" data-draw="chart-vs-bank" data-source="rev_vs_bank" data-label="For each week, the revenue Mangomint reported beside the money deposited in the Relay bank accounts, with the difference under each week">—</div>
+      <p class="vg-note vg-wk-note">Mangomint is what was rung up; Relay is money that reached the bank, not counting transfers from the owners. Card payouts land a business day or two after the sale, after card fees and with tips, so trust the running total more than any one week. Weeks run Saturday to Friday, from the first full week of live Mangomint data.</p>
     </div>
   </section>
 
@@ -1032,7 +1047,7 @@
 </div></div>
 <script src="d3.min.js"></script>
 <script src="shim.js?v=202612011640"></script>
-<script src="app.js?v=202612061640"></script>
+<script src="app.js?v=202612291700"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>

@@ -22,6 +22,11 @@ clinic's own accounts added up per day. Account and card numbers are never sent,
 The bank data is copied from Relay into the Supabase tables `relay_accounts`, `relay_cards` and `relay_transactions`;
 the pages show when the last copy was made.
 
+The Scorecard's "Weekly revenue: Mangomint vs Relay" card puts each week's Mangomint revenue beside the deposits that reached
+Relay in the same Saturday-to-Friday week, using the two endpoints above (nothing new is sent to the browser). It starts with the
+first full week of live Mangomint data. Deposits from the owners are left out: edit `BANK_OWNER_MONEY` at the top of `app.js`
+if they start arriving from somewhere other than Schwab.
+
 When `app.js` or `shim.js` changes, bump the `?v=` number on their script tags at the bottom of `index.html`.
 That makes browsers fetch the new file with the new page, so the two never get out of step.
 

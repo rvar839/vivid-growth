@@ -25,6 +25,7 @@
   const UTIL_FOCUS = { dow: 6, suggestion: 'Open up someone on Saturdays consistently, as these are popular rebook times.' }; // while set, Biggest Utilization Opportunities shows this one item only; set to null for the full ranked list
   const GOAL_UTILIZATION = () => goalOf('utilization', 70); // percent of open room time that should be booked; utilization should be above this
   const PROJECTION = { moderate: 10, conservative: 5 }; // percent a week: the two steadier cases drawn beside the current pace on the revenue projection
+  const BANK_OWNER_MONEY = /schwab/i; // deposits from these senders are the owners moving their own money into the business, not client payments; the Mangomint vs Relay comparison leaves them out
 
   // ---------- calculations (readers can open each one in Sources) ----------
 
@@ -288,6 +289,29 @@
         weeks_at_goal: done.filter((w) => +w.revenue >= goal).length,
         weeks: done.length,
       }];
+    },
+  });
+
+  // Mangomint against the bank: what was rung up each week beside the money that actually arrived in Relay.
+  // Only weeks of live Mangomint data are compared; a week typed in by hand, or one tracking joined part-way through, is left out.
+  const isClientDeposit = (r) => r.dir === 'in' && r.type !== 'card' && !BANK_OWNER_MONEY.test(r.name || ''); // a refund back onto a card is not revenue either
+  dash.calc('rev_vs_bank', {
+    title: 'Weekly revenue: Mangomint vs Relay',
+    description: 'For each week (Saturday to Friday) since live Mangomint tracking began: the revenue Mangomint reported, and the deposits that reached the Relay accounts from outside the bank in the same seven days. Transfers from the owners and refunds onto cards are not counted as deposits.',
+    inputs: ['weekly', 'relay_tx'],
+    fn: (weekly, tx) => {
+      const since = window.VG_SINCE || '';
+      const cash = tx.filter(isClientDeposit);
+      const round = (v) => Math.round(v * 100) / 100;
+      return weekly.filter((w) => !w.entered_by_hand && w.week_start >= since).map((w) => {
+        const got = cash.filter((r) => r.day >= w.week_start && r.day <= w.week_end);
+        const mangomint = round(+w.revenue), bank = round(d3.sum(got, (r) => +r.amount));
+        return {
+          report_date: w.report_date || w.week_end, week_start: w.week_start, week_end: w.week_end,
+          done: !!window.VG_TODAY && w.week_end < window.VG_TODAY,
+          mangomint, bank, deposits: got.length, difference: round(bank - mangomint),
+        };
+      });
     },
   });
 
@@ -1286,6 +1310,89 @@
       .attr('y', top).attr('height', base - top).style('fill', 'transparent'), f,
       (r) => [r.done ? `Week reported ${weekDay(r.report_date)}` : 'This week so far', `Revenue: ${money(r.revenue)}`,
         ...(r.growth_pct != null ? [`Week over week: ${r.growth_pct > 0 ? '+' : ''}${r.growth_pct}%`] : []), `Goal: ${money(goal)}`]);
+  });
+  // ----- Weekly revenue: Mangomint vs Relay -----
+  // The bank numbers load after the rest of the page, so each piece waits for them.
+  const vsBank = () => { const s = dash.data('rev_vs_bank'); return s.status === 'ok' ? s.data : null; };
+  const vsWait = (el, quiet) => { el.textContent = quiet ? '' : dash.data('weekly').status === 'ok' ? relayWait() : '—'; };
+  const signedMoney = (v, fmt = money) => (Math.round(v) < 0 ? '−' : Math.round(v) > 0 ? '+' : '') + fmt(Math.abs(v));
+  const VS_SERIES = [
+    { key: 'mangomint', label: 'Mangomint', color: () => dash.colors[0] },
+    { key: 'bank', label: 'Relay deposits', color: () => dash.colors[1] },
+  ];
+  dash.draw('vs-bank-meta', (el) => {
+    const meta = (relayRows('relay_meta') || [])[0];
+    el.textContent = meta && meta.synced_at ? `Bank copied from Relay ${stamp(new Date(meta.synced_at))}` : '';
+  });
+  // last week's two figures and the gap between them; the coloured squares are also the chart's key
+  dash.draw('vs-bank-head', (el) => {
+    const rows = vsBank(); if (!rows) return vsWait(el, true);
+    const last = rows.filter((r) => r.done).pop();
+    if (!last) { el.textContent = 'The comparison appears once a full week of live Mangomint data is in.'; return; }
+    const stat = (label, value, color, cls) => {
+      const box = mk('div'), k = mk('p', 'vg-k');
+      if (color) { const sw = mk('i'); sw.style.background = color; k.append(sw); }
+      k.append(label);
+      box.append(k, mk('p', 'vg-big' + (cls ? ' ' + cls : ''), value));
+      return box;
+    };
+    el.replaceChildren(
+      ...VS_SERIES.map((s) => stat(`${s.label}, last week`, money(last[s.key]), s.color())),
+      stat('Difference', signedMoney(last.difference), null, Math.round(last.difference) < 0 ? 'vg-vs-short' : ''),
+    );
+  });
+  // every finished week added up: one week can be thrown by payout timing, the running total much less so
+  dash.draw('vs-bank-total', (el) => {
+    const rows = vsBank(); if (!rows) return vsWait(el, true);
+    const done = rows.filter((r) => r.done);
+    if (!done.length) { el.textContent = ''; return; }
+    const mm = d3.sum(done, (r) => r.mangomint), bank = d3.sum(done, (r) => r.bank), gap = bank - mm;
+    const pct = mm > 0 ? ` (${Math.round((Math.abs(gap) / mm) * 100)}%)` : '';
+    const verdict = Math.round(gap) < 0 ? `${money(-gap)}${pct} less reached the bank than Mangomint reported`
+      : Math.round(gap) > 0 ? `${money(gap)}${pct} more reached the bank than Mangomint reported` : 'the two match';
+    el.textContent = `${done.length === 1 ? 'The one finished week' : `All ${int(done.length)} finished weeks`} since ${shortDay(done[0].week_start)}: Mangomint ${money(mm)}, Relay ${money(bank)}, so ${verdict}.`;
+  });
+  dash.draw('chart-vs-bank', (el) => {
+    const rows = vsBank(); if (!rows) return vsWait(el);
+    if (!rows.length) { el.textContent = 'The comparison appears once a full week of live Mangomint data is in.'; return; }
+    const f = frame(el, 300);
+    const kLabel = (v) => (v < 1000 ? money(v) : '$' + d3.format(',.1f')(v / 1000) + 'k');
+    const y = d3.scaleLinear().domain([0, (d3.max(rows, (r) => Math.max(r.mangomint, r.bank)) || 1) * 1.15]).nice(4);
+    const ml = widest(f.svg, y.ticks(4).map(thousands)) + 12, top = 16, base = f.h - 44;
+    y.range([base, top]);
+    const x = d3.scaleBand().domain(rows.map((r) => r.report_date)).range([ml, f.w - 4]).paddingInner(0.25).paddingOuter(0.15);
+    // the two bars sit together in the middle of their week, and stop widening at 44px so a short history is not a row of slabs
+    const between = 2, bw = Math.max(2, Math.min(44, (x.bandwidth() - between) / 2));
+    const left = (r, i) => x(r.report_date) + (x.bandwidth() - (bw * 2 + between)) / 2 + i * (bw + between);
+    yGrid(f, y, ml, f.w - 4, thousands);
+    const g = f.svg.append('g').selectAll('g').data(rows).join('g');
+    const roomy = bw + between >= widest(f.svg, rows.flatMap((r) => [kLabel(r.mangomint), kLabel(r.bank)]), 'vg-label') + 4;
+    VS_SERIES.forEach((s, i) => {
+      g.append('rect').attr('x', (r) => left(r, i)).attr('width', bw).attr('rx', Math.min(3, bw / 3))
+        .attr('y', (r) => y(r[s.key])).attr('height', (r) => Math.max(1, base - y(r[s.key])))
+        .style('fill', s.color()).style('opacity', (r) => (r.done ? 1 : 0.45));
+      if (roomy) {
+        g.append('text').attr('class', 'vg-label').attr('text-anchor', 'middle').attr('x', (r) => left(r, i) + bw / 2)
+          .attr('y', (r) => y(r[s.key]) - 6).text((r) => kLabel(r[s.key]));
+      }
+    });
+    const step = tickStep(f.w, rows.length);
+    const ticked = rows.filter((r, i) => (rows.length - 1 - i) % step === 0);
+    const tick = f.svg.append('g').selectAll('g').data(ticked).join('g')
+      .attr('transform', (r) => `translate(${x(r.report_date) + x.bandwidth() / 2},${base})`);
+    const tight = x.step() * step < 62;
+    tick.append('text').attr('class', 'vg-tick').attr('text-anchor', 'middle').attr('y', 16).text((r) => (r.done ? weekDay(r.report_date) : tight ? 'Now' : 'This week'));
+    // under each finished week: how far the bank is from Mangomint
+    tick.filter((r) => r.done).append('text').attr('class', 'vg-label').attr('text-anchor', 'middle').attr('y', 32)
+      .style('fill', (r) => (Math.round(r.difference) < 0 ? 'var(--color-bad)' : 'var(--color-ok)'))
+      .text((r) => signedMoney(r.difference, tight ? thousands : money));
+    hover(g.append('rect').attr('x', (r) => x(r.report_date) - (x.step() - x.bandwidth()) / 2).attr('width', x.step())
+      .attr('y', top).attr('height', base - top).style('fill', 'transparent'), f,
+      (r) => [`${r.done ? `Week reported ${weekDay(r.report_date)}` : 'This week so far'} · ${shortDay(r.week_start)} to ${shortDay(r.week_end)}`,
+        `Mangomint: ${cents(r.mangomint)}`,
+        `Relay deposits: ${cents(r.bank)} (${plural(r.deposits, 'deposit', 'deposits')})`,
+        `Difference: ${signedMoney(r.difference, cents)}${r.mangomint > 0 ? ` (${signedMoney((r.difference / r.mangomint) * 100, (v) => int(v) + '%')})` : ''}`,
+        ...(r.done ? [] : ['Both sides are still filling in'])]);
   });
   dash.draw('chart-sources', (el) => {
     const d = rowsOf(el, ['sources']); if (!d) return;
