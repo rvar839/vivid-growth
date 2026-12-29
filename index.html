@@ -74,6 +74,17 @@
   .vg-vs .vg-k i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
   .vg-vs .vg-big { font-size: 1.9rem; margin: 2px 0 0; }
   .vg-vs-short { color: var(--color-bad); }
+  /* Why Mangomint and Relay differ: one block per week, its gap on the left and the top three reasons on the right */
+  .vg-why { margin-top: var(--cds-gap-sm); }
+  .vg-why-week { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: var(--cds-gap-xs) var(--cds-gap-md); padding: var(--cds-pad-md) 0; border-top: 1px solid var(--color-border-line); }
+  .vg-why-head { display: grid; align-content: start; gap: 2px; }
+  .vg-why-gap { font-family: var(--font-anthropic-serif); font-size: 1.5rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .vg-why-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .vg-why-list li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--cds-gap-md); align-items: baseline; }
+  .vg-why-list li b { display: block; font-weight: var(--cds-font-weight-medium); }
+  .vg-why-amt { text-align: right; font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vg-why-less { color: var(--color-bad); }
+  .vg-why-more { color: var(--color-ok); }
   .vg-good { color: var(--color-ok); font-weight: var(--cds-font-weight-medium); }
   .vg-bad { color: var(--color-bad); font-weight: var(--cds-font-weight-medium); }
   .vg-meter { display: block; height: 6px; border-radius: 3px; background: var(--color-border-line); margin: var(--cds-gap-sm) 0; overflow: hidden; }
@@ -397,6 +408,11 @@
     #chart-week-revenue { min-height: 250px; }
     .vg-vs { gap: 10px 22px; }
     .vg-vs .vg-big { font-size: 1.5rem; }
+    .vg-why-week { grid-template-columns: minmax(0, 1fr); }
+    .vg-why-head { grid-template-columns: 1fr auto; align-items: baseline; }
+    .vg-why-head .vg-note { grid-column: 1; grid-row: 2; }
+    .vg-why-gap { grid-column: 2; grid-row: 1 / span 2; font-size: 1.25rem; }
+    .vg-why-list li { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
     #chart-rev-projection { min-height: 300px; }
 
     .vg-wk th, .vg-wk td { padding: 10px 6px; }
@@ -692,6 +708,12 @@
       <p class="vg-note" data-draw="vs-bank-total"></p>
       <div class="vg-chart" id="chart-vs-bank" data-draw="chart-vs-bank" data-source="rev_vs_bank" data-label="For each week, the revenue Mangomint reported beside the money deposited in the Relay bank accounts, with the difference under each week">—</div>
       <p class="vg-note vg-wk-note">Mangomint is what was rung up; Relay is money that reached the bank, not counting transfers from the owners. Card payouts land a business day or two after the sale, after card fees and with tips, so trust the running total more than any one week. Weeks run Saturday to Friday, from the first full week of live Mangomint data.</p>
+    </div>
+    <div class="vg-card" id="revenue-vs-bank-why">
+      <h3 class="vg-h3">Why Mangomint and Relay differ</h3>
+      <p class="vg-note">The three biggest reasons behind each week's gap, worked out sale by sale.</p>
+      <div class="vg-why" data-draw="vs-bank-why" data-source="rev_vs_bank_why">—</div>
+      <p class="vg-note vg-wk-note" data-draw="vs-bank-why-note"></p>
     </div>
   </section>
 
@@ -1047,7 +1069,7 @@
 </div></div>
 <script src="d3.min.js"></script>
 <script src="shim.js?v=202612011640"></script>
-<script src="app.js?v=202612291700"></script>
+<script src="app.js?v=202612291740"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>

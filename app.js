@@ -26,6 +26,7 @@
   const GOAL_UTILIZATION = () => goalOf('utilization', 70); // percent of open room time that should be booked; utilization should be above this
   const PROJECTION = { moderate: 10, conservative: 5 }; // percent a week: the two steadier cases drawn beside the current pace on the revenue projection
   const BANK_OWNER_MONEY = /schwab/i; // deposits from these senders are the owners moving their own money into the business, not client payments; the Mangomint vs Relay comparison leaves them out
+  const BANK_PAYOUT = /vivid cent/i; // how Mangomint's card payouts are named when they arrive in Relay; any other deposit from outside is treated as cash or a check paid in
 
   // ---------- calculations (readers can open each one in Sources) ----------
 
@@ -310,6 +311,35 @@
           report_date: w.report_date || w.week_end, week_start: w.week_start, week_end: w.week_end,
           done: !!window.VG_TODAY && w.week_end < window.VG_TODAY,
           mangomint, bank, deposits: got.length, difference: round(bank - mangomint),
+        };
+      });
+    },
+  });
+
+  // Why the two differ: each finished week's gap split into its causes, using the sale-by-sale check the server runs (bank_check).
+  // gap = money that arrived for another week's sales (timing) - sales not paid by card + tips and tax - card fees + other deposits + whatever is left.
+  dash.calc('rev_vs_bank_why', {
+    title: 'Why Mangomint and Relay differ',
+    description: 'Each finished week\'s gap between Mangomint revenue and Relay deposits, split into: sales rung up but not paid by card, card payouts that landed in a different week from the sale, tips and sales tax (deposited but not revenue), card processing fees (estimated), deposits that were not card payouts, and what is left unexplained.',
+    inputs: ['rev_vs_bank', 'bank_check', 'relay_tx'],
+    fn: (weeks, checks, tx) => {
+      const byWeek = new Map(checks.map((c) => [c.week_start, c]));
+      const paidIn = tx.filter((r) => isClientDeposit(r) && !BANK_PAYOUT.test(r.name || ''));
+      return weeks.filter((w) => w.done && byWeek.has(w.week_start)).map((w) => {
+        const c = byWeek.get(w.week_start);
+        const landed = +c.card - +c.carry_out + +c.carry_in; // card sales whose payout fell inside this week, before fees
+        const parts = {
+          not_card: -(+c.not_card),
+          timing: +c.carry_in - +c.carry_out,
+          extras: +c.tips + +c.tax,
+          fees: -(landed * +c.fee_pct) / 100,
+          other_deposits: d3.sum(paidIn.filter((r) => r.day >= w.week_start && r.day <= w.week_end), (r) => +r.amount),
+        };
+        parts.unexplained = w.difference - d3.sum(Object.values(parts));
+        return {
+          report_date: w.report_date, week_start: w.week_start, week_end: w.week_end, mangomint: w.mangomint, bank: w.bank, difference: w.difference,
+          ...parts, carry_in: +c.carry_in, carry_out: +c.carry_out, tips: +c.tips, tax: +c.tax, fee_pct: +c.fee_pct,
+          sales: c.not_card_sales || [], methods_since: c.methods_since || null,
         };
       });
     },
@@ -1393,6 +1423,81 @@
         `Relay deposits: ${cents(r.bank)} (${plural(r.deposits, 'deposit', 'deposits')})`,
         `Difference: ${signedMoney(r.difference, cents)}${r.mangomint > 0 ? ` (${signedMoney((r.difference / r.mangomint) * 100, (v) => int(v) + '%')})` : ''}`,
         ...(r.done ? [] : ['Both sides are still filling in'])]);
+  });
+  // the three biggest reasons behind each finished week's gap, newest week first, under one block for all the weeks together
+  const WHY_KEYS = ['not_card', 'timing', 'extras', 'fees', 'other_deposits', 'unexplained'];
+  const WHY_TITLE = {
+    not_card: 'Rung up, but not paid by card', timing: 'Payout timing', extras: 'Tips and sales tax',
+    fees: 'Card processing fees', other_deposits: 'Deposits that were not card payouts', unexplained: 'Not explained',
+  };
+  const clip = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+  function whyDetail(key, r, all) {
+    if (key === 'not_card') {
+      const lead = `${plural(r.sales.length, 'sale', 'sales')} with no card payout: `;
+      if (all) { // across all the weeks, the same service keeps coming up, so group by service
+        const groups = tally(r.sales.map((x) => ({ ...x, amount: +x.amount })), (x) => x.item || 'Sale').slice(0, 5);
+        const rest = r.sales.length - d3.sum(groups, (g) => g.count);
+        return lead + groups.map((g) => `${clip(g.label, 38)}${g.count > 1 ? ` ×${int(g.count)}` : ''} ${money(g.amount)}`).join(' · ') + (rest > 0 ? ` · and ${int(rest)} more` : '');
+      }
+      const one = (x) => `${shortDay(x.day)} ${clip(x.item || 'Sale', 38)} ${money(+x.amount)}${x.method ? ` (${x.method.toLowerCase()})` : ''}`;
+      const shown = r.sales.slice(0, 4), more = r.sales.length - shown.length;
+      return lead + shown.map(one).join(' · ') + (more > 0 ? ` · and ${int(more)} more` : '');
+    }
+    if (key === 'timing') {
+      if (all) return 'Card sales are paid out the next business day, so the first week received money for sales made before it and the last week is still owed its final sales.';
+      const bits = [];
+      if (r.carry_in >= 1) bits.push(`${money(r.carry_in)} of card sales from the week before was paid out in this week`);
+      if (r.carry_out >= 1) bits.push(`${money(r.carry_out)} of this week's card sales was paid out the week after`);
+      return bits.join('; ') + '.';
+    }
+    if (key === 'extras') return `Deposited with the card payouts but not counted as revenue: ${money(r.tips)} in tips${r.tax >= 0.5 ? ` and ${money(r.tax)} in sales tax` : ''}.`;
+    if (key === 'fees') return `About ${r.fee_pct}% of each card payout, kept by the card processor.`;
+    if (key === 'other_deposits') return 'Money paid into the bank that did not come from Mangomint, such as cash or a check.';
+    return 'What is left once the other reasons are counted.';
+  }
+  dash.draw('vs-bank-why', (el) => {
+    const s = dash.data('rev_vs_bank_why');
+    if (s.status !== 'ok') return vsWait(el);
+    const weeks = s.data.filter((r) => Math.abs(r.difference) >= 1);
+    if (!weeks.length) { el.textContent = s.data.length ? 'Mangomint and Relay match in every finished week.' : 'The reasons appear once a full week of live Mangomint data is in.'; return; }
+    const sum = (k) => d3.sum(s.data, (r) => r[k]);
+    const total = {
+      all: true, difference: sum('difference'), tips: sum('tips'), tax: sum('tax'), fee_pct: s.data[0].fee_pct,
+      sales: s.data.flatMap((r) => r.sales).sort((a, b) => +b.amount - +a.amount),
+      ...Object.fromEntries(WHY_KEYS.map((k) => [k, sum(k)])),
+    };
+    const tone = (v) => (Math.round(v) < 0 ? 'vg-why-less' : Math.round(v) > 0 ? 'vg-why-more' : '');
+    const block = (r, name, span) => {
+      const box = mk('div', 'vg-why-week'), head = mk('div', 'vg-why-head');
+      head.append(mk('b', null, name), mk('span', 'vg-note', span), mk('span', 'vg-why-gap ' + tone(r.difference), signedMoney(r.difference)));
+      const list = mk('ol', 'vg-why-list');
+      const top = WHY_KEYS.map((k) => ({ k, v: r[k] })).filter((x) => Math.abs(x.v) >= 1).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3);
+      for (const x of top) {
+        const li = mk('li'), text = mk('div');
+        text.append(mk('b', null, WHY_TITLE[x.k]), mk('span', 'vg-note', whyDetail(x.k, r, !!r.all)));
+        li.append(mk('span', 'vg-why-amt ' + tone(x.v), signedMoney(x.v)), text);
+        list.append(li);
+      }
+      box.append(head, list);
+      return box;
+    };
+    const first = s.data[0], last = s.data[s.data.length - 1];
+    el.replaceChildren(
+      ...(s.data.length > 1 ? [block(total, `All ${int(s.data.length)} finished weeks`, `${shortDay(first.week_start)} to ${shortDay(last.week_end)}`)] : []),
+      ...[...weeks].reverse().map((r) => block(r, `Week reported ${weekDay(r.report_date)}`, `${shortDay(r.week_start)} to ${shortDay(r.week_end)}`)),
+    );
+  });
+  dash.draw('vs-bank-why-note', (el) => {
+    const s = dash.data('rev_vs_bank_why');
+    if (s.status !== 'ok' || !s.data.length) { el.textContent = ''; return; }
+    const since = s.data[0].methods_since, guessed = s.data.some((r) => r.sales.some((x) => !x.method));
+    const notCard = d3.sum(s.data, (r) => -r.not_card), paidIn = d3.sum(s.data, (r) => r.other_deposits);
+    el.textContent = [
+      'Each amount is its effect on the bank: a minus is money Mangomint counted that the bank did not get, a plus is money the bank got on top.',
+      guessed ? `Mangomint has only sent the payment type since ${since ? shortDay(since) : 'late December'}; for earlier sales, "no card payout" means no Relay payout matches the sale by amount and date, so read those as likely rather than certain.` : '',
+      notCard >= 1 && paidIn < 1 ? 'No cash or check deposits reached Relay in these weeks.' : '',
+      'Card fees are an estimate.',
+    ].filter(Boolean).join(' ');
   });
   dash.draw('chart-sources', (el) => {
     const d = rowsOf(el, ['sources']); if (!d) return;

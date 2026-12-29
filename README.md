@@ -27,6 +27,14 @@ Relay in the same Saturday-to-Friday week, using the two endpoints above (nothin
 first full week of live Mangomint data. Deposits from the owners are left out: edit `BANK_OWNER_MONEY` at the top of `app.js`
 if they start arriving from somewhere other than Schwab.
 
+The "Why Mangomint and Relay differ" card under it lists the three biggest reasons behind each finished week's gap. The
+split comes from the database function `growth_bank_check()` (sent by the data endpoint as `bank_check`): per week, the tips
+and sales tax, the sales not paid by card (date, service, amount and payment type, never the client), and the card sales
+whose payout fell in a different week. Card sales are assumed to pay out the next business day, with a 5pm cutoff and weekend
+sales going out with Monday's. Mangomint has sent the payment type since Dec 22, 2026; for earlier sales the setting
+`app_settings.bank_check.no_card_payout` lists the sale numbers for which no matching Relay payout was found. The same
+setting holds the estimated card fee (`fee_pct`) and the cutoff hour. Bank holidays are listed inside the function through 2027.
+
 When `app.js` or `shim.js` changes, bump the `?v=` number on their script tags at the bottom of `index.html`.
 That makes browsers fetch the new file with the new page, so the two never get out of step.
 
