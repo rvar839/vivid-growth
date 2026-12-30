@@ -2460,10 +2460,12 @@
 
   const pages = () => [...document.querySelectorAll('.vg-page')];
   let current = 'scorecard';
+  // the limited access code opens the Mangomint pages only; a link to any other page lands on the Scorecard
+  const closed = (p) => window.VG_ACCESS === 'limited' && p.hasAttribute('data-full');
   function go(id, link) {
     const all = pages();
     if (!all.length) return;
-    if (!all.some((p) => p.id === id)) id = all[0].id;
+    if (!all.some((p) => p.id === id && !closed(p))) id = all[0].id;
     current = id;
     for (const p of all) p.hidden = p.id !== id;
     document.querySelectorAll('[data-page]').forEach((b) => {
@@ -2488,6 +2490,8 @@
     });
   });
   if (location.hash.length > 1) go(decodeURIComponent(location.hash.slice(1)), false);
+  // the kind of access is only known once the numbers arrive: leave a page this code cannot open
+  dash.onData(() => { const p = document.getElementById(current); if (p && closed(p)) go('scorecard', true); });
   // printing lays every page out, one after another
   window.addEventListener('beforeprint', () => { for (const p of pages()) p.hidden = false; });
   window.addEventListener('afterprint', () => go(current, false));

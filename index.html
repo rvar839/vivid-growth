@@ -32,6 +32,8 @@
   html, body { margin: 0; background: var(--color-bg); }
   body { padding: var(--cds-pad-xl); }
   [hidden] { display: none !important; }
+  /* the limited access code opens the Mangomint pages only: everything marked data-full stays out of sight */
+  body.vg-limited [data-full] { display: none !important; }
   .vg-login { min-height: calc(100vh - 2 * var(--cds-pad-xl)); display: grid; place-items: center; font-family: var(--font-anthropic-sans); color: var(--color-fg); font-size: var(--cds-font-size-body); }
   .vg-login-card { width: min(360px, 100%); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xl); display: grid; gap: var(--cds-gap-md); box-sizing: border-box; }
   .vg-login h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
@@ -656,14 +658,14 @@
       <button type="button" class="vg-nav-item" data-page="utilization">Room Utilization</button>
       <button type="button" class="vg-nav-item" data-page="misc">Misc</button>
       <button type="button" class="vg-nav-item" data-page="webhooks">Webhooks</button>
-      <p class="vg-nav-group" id="nav-relay">Relay Banking</p>
-      <button type="button" class="vg-nav-item" data-page="relay-cash">Banking</button>
-      <button type="button" class="vg-nav-item" data-page="relay-spending">Spending</button>
-      <button type="button" class="vg-nav-item" data-page="relay-flow">Money flow</button>
-      <button type="button" class="vg-nav-item" data-page="relay-tx">Transactions</button>
-      <p class="vg-nav-group" id="nav-ledger">Payment Ledger</p>
-      <button type="button" class="vg-nav-item" data-page="ledger-pay">Pay Calculations</button>
-      <button type="button" class="vg-nav-item" data-page="ledger-cogs">COGS</button>
+      <p class="vg-nav-group" id="nav-relay" data-full>Relay Banking</p>
+      <button type="button" class="vg-nav-item" data-page="relay-cash" data-full>Banking</button>
+      <button type="button" class="vg-nav-item" data-page="relay-spending" data-full>Spending</button>
+      <button type="button" class="vg-nav-item" data-page="relay-flow" data-full>Money flow</button>
+      <button type="button" class="vg-nav-item" data-page="relay-tx" data-full>Transactions</button>
+      <p class="vg-nav-group" id="nav-ledger" data-full>Payment Ledger</p>
+      <button type="button" class="vg-nav-item" data-page="ledger-pay" data-full>Pay Calculations</button>
+      <button type="button" class="vg-nav-item" data-page="ledger-cogs" data-full>COGS</button>
     </nav>
     <div class="vg-side-foot">
       <p id="updated">Loading…</p>
@@ -702,14 +704,14 @@
       <p class="vg-note"><span data-draw="delta" data-source="rev_headline" data-field="growth_pct" data-row="0" data-fmt="pct">—</span> week over week · <span data-draw="fig" data-source="rev_headline" data-field="weeks_at_goal" data-row="0">—</span> of <span data-draw="fig" data-source="rev_headline" data-field="weeks" data-row="0">—</span> weeks at <span data-draw="fig" data-source="rev_headline" data-field="goal" data-row="0" data-fmt="money">—</span> or more</p>
       <div class="vg-chart" id="chart-week-revenue" data-draw="chart-week-revenue" data-source="rev_weeks rev_headline" data-label="Revenue for each week against the weekly goal, with the change from the week before">—</div>
     </div>
-    <div class="vg-card" id="revenue-vs-bank">
+    <div class="vg-card" id="revenue-vs-bank" data-full>
       <div class="vg-row"><h3 class="vg-h3">Weekly revenue: Mangomint vs Relay</h3><p class="vg-meta" data-draw="vs-bank-meta"></p></div>
       <div class="vg-vs" data-draw="vs-bank-head" data-source="rev_vs_bank">—</div>
       <p class="vg-note" data-draw="vs-bank-total"></p>
       <div class="vg-chart" id="chart-vs-bank" data-draw="chart-vs-bank" data-source="rev_vs_bank" data-label="For each week, the revenue Mangomint reported beside the money deposited in the Relay bank accounts, with the difference under each week">—</div>
       <p class="vg-note vg-wk-note">Mangomint is what was rung up; Relay is money that reached the bank, not counting transfers from the owners. Card payouts land a business day or two after the sale, after card fees and with tips, so trust the running total more than any one week. Weeks run Saturday to Friday, from the first full week of live Mangomint data.</p>
     </div>
-    <div class="vg-card" id="revenue-vs-bank-why">
+    <div class="vg-card" id="revenue-vs-bank-why" data-full>
       <h3 class="vg-h3">Why Mangomint and Relay differ</h3>
       <p class="vg-note">The three biggest reasons behind each week's gap, worked out sale by sale.</p>
       <div class="vg-why" data-draw="vs-bank-why" data-source="rev_vs_bank_why">—</div>
@@ -866,7 +868,7 @@
     </div>
   </section>
 
-  <section class="vg-page" id="relay-cash" hidden>
+  <section class="vg-page" id="relay-cash" data-full hidden>
     <header class="vg-page-head vg-head-row">
       <div class="vg-page-head">
         <p class="vg-crumb">Relay Banking</p>
@@ -900,7 +902,7 @@
     </div>
   </section>
 
-  <section class="vg-page" id="relay-spending" hidden>
+  <section class="vg-page" id="relay-spending" data-full hidden>
     <header class="vg-page-head vg-head-row">
       <div class="vg-page-head">
         <p class="vg-crumb">Relay Banking</p>
@@ -947,7 +949,7 @@
     </div>
   </section>
 
-  <section class="vg-page" id="relay-flow" hidden>
+  <section class="vg-page" id="relay-flow" data-full hidden>
     <header class="vg-page-head vg-head-row">
       <div class="vg-page-head">
         <p class="vg-crumb">Relay Banking</p>
@@ -983,7 +985,7 @@
     </div>
   </section>
 
-  <section class="vg-page" id="relay-tx" hidden>
+  <section class="vg-page" id="relay-tx" data-full hidden>
     <header class="vg-page-head vg-head-row">
       <div class="vg-page-head">
         <p class="vg-crumb">Relay Banking</p>
@@ -1009,7 +1011,7 @@
     </div>
   </section>
 
-  <section class="vg-page" id="ledger-pay" hidden>
+  <section class="vg-page" id="ledger-pay" data-full hidden>
     <header class="vg-page-head vg-head-row">
       <div class="vg-page-head">
         <p class="vg-crumb">Payment Ledger</p>
@@ -1021,7 +1023,7 @@
     <div class="vg-pl-stack" data-draw="ledger-pay"><p class="vg-note">Loading the ledger…</p></div>
   </section>
 
-  <section class="vg-page" id="ledger-cogs" hidden>
+  <section class="vg-page" id="ledger-cogs" data-full hidden>
     <header class="vg-page-head">
       <p class="vg-crumb">Payment Ledger</p>
       <h2 class="vg-title">COGS</h2>
@@ -1054,22 +1056,22 @@
         <dt>Revenue</dt><dd>What clients were charged after discounts, before tax and tips, counted on the day the sale closed.</dd>
         <dt>Live tracking</dt><dd>Numbers come from events Mangomint sends as they happen. Nothing from before the first event is included unless it was entered by hand.</dd>
         <dt>Memberships started, by provider</dt><dd>A new membership is credited to the provider the client saw that day or the day before. Monthly dues are not counted as new memberships.</dd>
-        <dt>Not included</dt><dd>Costs and profit are not part of the Mangomint pages. Spending is on the Relay Banking pages.</dd>
-        <dt>Relay Banking</dt><dd>Balances and transactions copied from the clinic's Relay accounts. The date under each page title shows when they were last copied.</dd>
-        <dt>Spending, or money out</dt><dd>Card purchases and payments that left the bank, counted on the clinic day they happened. Pending card charges are included.</dd>
-        <dt>Money in</dt><dd>Deposits that arrived from outside the bank.</dd>
-        <dt>Payment Ledger</dt><dd>An estimate of what each provider is owed for a month. For each sale: what was paid, minus the tip, sales tax and COGS, is the net revenue. The provider's commission rate is applied to that, and the tip is added back in full. It opens with a separate owner code.</dd>
-        <dt>Flat credit</dt><dd>For a member visit, a package visit or a Groupon visit, the provider's net revenue is a set amount from the COGS page instead of what was collected that day.</dd>
-        <dt>COGS</dt><dd>Cost of goods sold: the product used up in one treatment. Set per service on the COGS page, or for one sale with Edit.</dd>
-        <dt>Moves between accounts</dt><dd>Transfers from one Relay account to another are not spending or income. They only appear on the Money flow page.</dd>
+        <dt>Not included</dt><dd>Costs and profit are not part of the Mangomint pages.<span data-full> Spending is on the Relay Banking pages.</span></dd>
+        <dt data-full>Relay Banking</dt><dd data-full>Balances and transactions copied from the clinic's Relay accounts. The date under each page title shows when they were last copied.</dd>
+        <dt data-full>Spending, or money out</dt><dd data-full>Card purchases and payments that left the bank, counted on the clinic day they happened. Pending card charges are included.</dd>
+        <dt data-full>Money in</dt><dd data-full>Deposits that arrived from outside the bank.</dd>
+        <dt data-full>Payment Ledger</dt><dd data-full>An estimate of what each provider is owed for a month. For each sale: what was paid, minus the tip, sales tax and COGS, is the net revenue. The provider's commission rate is applied to that, and the tip is added back in full. It opens with a separate owner code.</dd>
+        <dt data-full>Flat credit</dt><dd data-full>For a member visit, a package visit or a Groupon visit, the provider's net revenue is a set amount from the COGS page instead of what was collected that day.</dd>
+        <dt data-full>COGS</dt><dd data-full>Cost of goods sold: the product used up in one treatment. Set per service on the COGS page, or for one sale with Edit.</dd>
+        <dt data-full>Moves between accounts</dt><dd data-full>Transfers from one Relay account to another are not spending or income. They only appear on the Money flow page.</dd>
       </dl>
     </div>
   </section>
   </main>
 </div></div>
 <script src="d3.min.js"></script>
-<script src="shim.js?v=202612011640"></script>
-<script src="app.js?v=202612291740"></script>
+<script src="shim.js?v=202612291940"></script>
+<script src="app.js?v=202612291940"></script>
 <script src="ledger.js?v=202611291700"></script>
 </body>
 </html>

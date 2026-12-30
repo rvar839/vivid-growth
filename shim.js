@@ -1,5 +1,7 @@
 // Loads the numbers from the Vivid Centre data endpoint and hands them to app.js.
 // The access code is checked by the server on every request; this file never decides who gets in.
+// The server also says which kind of code it was: the team code opens everything, the limited code opens the Mangomint pages only
+// (the server sends that code no bank numbers, so hiding the pages here is tidiness, not the lock).
 (() => {
   const API = 'https://nwslmzkmpunwvgfqffqs.supabase.co/functions/v1/growth-data';
   const RELAY_API = 'https://nwslmzkmpunwvgfqffqs.supabase.co/functions/v1/relay-data';
@@ -12,6 +14,14 @@
   let codeInMemory = null;
   let relayRaw = null; // the Relay Banking numbers, kept between refreshes so those pages do not blank out
   window.VG_RELAY = 'loading';
+  window.VG_ACCESS = null; // 'full' or 'limited', as the server reports it
+  const limited = () => window.VG_ACCESS === 'limited';
+  function setAccess(kind) {
+    window.VG_ACCESS = kind;
+    document.body.classList.toggle('vg-limited', kind === 'limited');
+    // anything a full sign-in drew earlier in this tab is wiped from the pages a limited code cannot open
+    if (kind === 'limited') document.querySelectorAll('[data-full][data-draw], [data-full] [data-draw]').forEach((el) => { el.textContent = ''; });
+  }
 
   window.dash = {
     colors: ['var(--s0)', 'var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'],
@@ -43,6 +53,7 @@
     if (!draws[name]) return;
     document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => {
       if (el.closest('[hidden]')) return;
+      if (limited() && el.closest('[data-full]')) return;
       try { draws[name](el); } catch (e) { console.error(name, e); el.textContent = '—'; }
     });
   }
@@ -100,7 +111,10 @@
       else { state.status = 'error'; render(); }
       return;
     }
-    state.raw = Object.assign(await res.json(), relayRaw || {});
+    const body = await res.json();
+    const kind = body.access === 'limited' ? 'limited' : 'full';
+    if (kind === 'limited') relayRaw = null;
+    state.raw = Object.assign(body, relayRaw || {});
     window.VG_GOALS = state.raw.goals || {};
     window.VG_TODAY = state.raw.today || null;
     window.VG_SINCE = state.raw.tracking_since || null;
@@ -108,9 +122,11 @@
     window.VG_MEMBER_EVENTS = !!state.raw.membership_events_seen;
     state.status = 'ok';
     keepCode(code);
+    setAccess(kind);
     showApp();
     render();
-    loadRelay(code);
+    if (kind === 'limited') window.VG_RELAY = 'off'; // no bank pages on this code, so the bank endpoint is never asked
+    else loadRelay(code);
   }
 
   // The bank numbers come from their own endpoint, after the code has been accepted, so a slow or failed bank load never holds up the rest.
@@ -134,7 +150,7 @@
       $('login-button').disabled = true;
       load(code, true);
     });
-    $('signout').addEventListener('click', () => { forgetCode(); state.status = 'loading'; state.raw = {}; relayRaw = null; window.VG_RELAY = 'loading'; showLogin(''); });
+    $('signout').addEventListener('click', () => { forgetCode(); state.status = 'loading'; state.raw = {}; relayRaw = null; window.VG_RELAY = 'loading'; setAccess(null); showLogin(''); });
     $('refresh').addEventListener('click', () => { const c = savedCode(); if (c) load(c, false); });
 
     let t;

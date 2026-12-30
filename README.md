@@ -10,6 +10,12 @@ The team dashboard served at growth.vividcentre.com.
 
 There are no secrets in this repository. Only a one-way hash of the access code is kept, in Supabase
 (`app_settings.access_code_hash`), and the server checks the code on every request.
+
+A second, limited code (`app_settings.limited_code_hash`) opens the Mangomint pages only. The data endpoint answers it with
+`access: "limited"` and leaves out `bank_check`; `relay-data` and `pay-ledger` turn that code away, so no bank or pay numbers
+reach the browser. The page then hides everything marked `data-full` in `index.html`: the Relay Banking and Payment Ledger
+pages, the two Mangomint vs Relay cards on the Scorecard, and their entries under Definitions. To change either code, replace
+the hash in `app_settings` with the SHA-256 of the new code.
 The endpoint returns totals, plus a list of the 50 most recent Mangomint events for the Webhooks page
 (event, client name, service or item, provider, amount) and the new client list for the New Clients page.
 Client names appear only on those two pages and in the Clients due back list on the Actions page;
